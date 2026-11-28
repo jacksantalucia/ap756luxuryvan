@@ -1,0 +1,5 @@
+# Local-only settings and OS junk
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+*.log

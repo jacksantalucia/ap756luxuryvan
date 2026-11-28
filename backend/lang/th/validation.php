@@ -1,0 +1,60 @@
+<?php
+
+// Thai validation messages for the rules used by the API and back office.
+return [
+    'accepted' => 'กรุณายอมรับ :attribute',
+    'after_or_equal' => ':attribute ต้องเป็นวันที่ตั้งแต่ :date เป็นต้นไป',
+    'array' => ':attribute ไม่ถูกต้อง',
+    'before_or_equal' => ':attribute ต้องไม่เกินวันที่ :date',
+    'between' => [
+        'numeric' => ':attribute ต้องอยู่ระหว่าง :min ถึง :max',
+        'string' => ':attribute ต้องยาว :min ถึง :max ตัวอักษร',
+        'array' => ':attribute ต้องมี :min ถึง :max รายการ',
+    ],
+    'boolean' => ':attribute ไม่ถูกต้อง',
+    'confirmed' => 'การยืนยัน :attribute ไม่ตรงกัน',
+    'date' => ':attribute ไม่ใช่วันที่ที่ถูกต้อง',
+    'different' => ':attribute ต้องไม่ซ้ำกับ :other',
+    'digits' => ':attribute ต้องเป็นตัวเลข :digits หลัก',
+    'email' => 'รูปแบบ :attribute ไม่ถูกต้อง',
+    'exists' => 'ไม่พบ :attribute ที่เลือก',
+    'in' => ':attribute ที่เลือกไม่ถูกต้อง',
+    'integer' => ':attribute ต้องเป็นจำนวนเต็ม',
+    'lte' => ['numeric' => ':attribute ต้องไม่เกิน :value'],
+    'max' => [
+        'numeric' => ':attribute ต้องไม่เกิน :max',
+        'string' => ':attribute ต้องไม่เกิน :max ตัวอักษร',
+        'array' => ':attribute ต้องไม่เกิน :max รายการ',
+    ],
+    'min' => [
+        'numeric' => ':attribute ต้องไม่น้อยกว่า :min',
+        'string' => ':attribute ต้องมีอย่างน้อย :min ตัวอักษร',
+        'array' => ':attribute ต้องมีอย่างน้อย :min รายการ',
+    ],
+    'numeric' => ':attribute ต้องเป็นตัวเลข',
+    'password' => [
+        'letters' => ':attribute ต้องมีตัวอักษรอย่างน้อย 1 ตัว',
+        'mixed' => ':attribute ต้องมีตัวพิมพ์ใหญ่และตัวพิมพ์เล็ก',
+        'numbers' => ':attribute ต้องมีตัวเลขอย่างน้อย 1 ตัว',
+        'symbols' => ':attribute ต้องมีสัญลักษณ์อย่างน้อย 1 ตัว',
+        'uncompromised' => ':attribute นี้เคยรั่วไหล กรุณาใช้รหัสอื่น',
+    ],
+    'regex' => 'รูปแบบ :attribute ไม่ถูกต้อง',
+    'required' => 'กรุณากรอก :attribute',
+    'required_if' => 'กรุณากรอก :attribute',
+    'string' => ':attribute ต้องเป็นข้อความ',
+    'unique' => ':attribute นี้มีอยู่ในระบบแล้ว',
+    'url' => 'รูปแบบ :attribute ไม่ถูกต้อง (ต้องขึ้นต้นด้วย https://)',
+
+    'attributes' => [
+        'name' => 'ชื่อ', 'email' => 'อีเมล', 'phone' => 'เบอร์โทรศัพท์', 'password' => 'รหัสผ่าน', 'current_password' => 'รหัสผ่านปัจจุบัน',
+        'role_id' => 'บทบาท', 'reason' => 'เหตุผล', 'amount' => 'จำนวนเงิน', 'method' => 'ช่องทาง', 'status' => 'สถานะ',
+        'spent_on' => 'วันที่', 'category' => 'หมวด', 'description' => 'รายละเอียด', 'vat_amount' => 'VAT', 'withholding_tax' => 'ภาษีหัก ณ ที่จ่าย',
+        'booking_code' => 'เลขที่จอง', 'tax_id' => 'เลขประจำตัวผู้เสียภาษี', 'tier' => 'ระดับลูกค้า', 'title' => 'หัวข้อ', 'type' => 'ประเภท',
+        'from' => 'วันที่เริ่ม', 'to' => 'วันที่สิ้นสุด', 'ends_at' => 'วันสิ้นสุด', 'link_url' => 'ลิงก์', 'image_url' => 'ลิงก์รูปภาพ',
+        'license_expiry' => 'วันหมดอายุใบขับขี่', 'plate_no' => 'ทะเบียนรถ', 'rating' => 'คะแนน', 'driver_id' => 'คนขับ',
+        'adjustments.*.label' => 'ชื่อรายการปรับราคา', 'adjustments.*.amount' => 'จำนวนเงินปรับราคา',
+        'customer_name' => 'ชื่อ-นามสกุล', 'pickup_address' => 'จุดรับ', 'dropoff_address' => 'จุดส่ง', 'pickup_at' => 'วันเวลารับ',
+        'return_at' => 'วันเวลาคืนรถ', 'passengers' => 'จำนวนผู้โดยสาร', 'vehicle' => 'รถ', 'plan' => 'รูปแบบการชำระ',
+    ],
+];

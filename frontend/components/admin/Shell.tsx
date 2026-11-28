@@ -1,0 +1,178 @@
+'use client';
+
+import { ADMIN_BASE, ap } from '@/lib/admin/paths';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
+import { api } from '@/lib/admin/api';
+import { AuthProvider, useAuth } from './auth';
+import { ICal, ICms, IDash, IGrid, IHistory, IKey, ILogout, IMenu, IMoney, IOrders, IServer, IUsers, IWheel, IShield, IExternal } from './icons';
+import { Loading, ToastProvider } from './ui';
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  perm: string[];
+  badge?: 'review';
+}
+
+const NAV: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'ภาพรวม',
+    items: [{ href: ap(), label: 'แดชบอร์ด', icon: <IDash />, perm: ['dashboard.view'] }],
+  },
+  {
+    title: 'งานบริการ',
+    items: [
+      { href: ap('/orders'), label: 'คำสั่งจอง / ยืนยันราคา', icon: <IOrders />, perm: ['orders.view'], badge: 'review' },
+      { href: ap('/dispatch'), label: 'Smart Dispatch', icon: <ICal />, perm: ['dispatch.view'] },
+      { href: ap('/drivers'), label: 'คนขับรถ', icon: <IWheel />, perm: ['drivers.view'] },
+      { href: ap('/customers'), label: 'ลูกค้า', icon: <IUsers />, perm: ['customers.view'] },
+      { href: ap('/approvals'), label: 'อนุมัติ OT / ค่าใช้จ่าย', icon: <IHistory />, perm: ['drivers.manage', 'finance.manage'] },
+    ],
+  },
+  {
+    title: 'ธุรกิจ',
+    items: [
+      { href: ap('/finance'), label: 'การเงิน / บัญชี', icon: <IMoney />, perm: ['finance.view'] },
+      { href: ap('/cms'), label: 'เนื้อหาเว็บไซต์ (CMS)', icon: <ICms />, perm: ['cms.manage'] },
+    ],
+  },
+  {
+    title: 'IT',
+    items: [
+      { href: ap('/it'), label: 'IT Dashboard', icon: <IServer />, perm: ['system.view'] },
+      { href: ap('/it/users'), label: 'ผู้ใช้งาน', icon: <IShield />, perm: ['users.manage'] },
+      { href: ap('/it/roles'), label: 'User Matrix', icon: <IGrid />, perm: ['roles.manage'] },
+      { href: ap('/it/audit'), label: 'Audit Log', icon: <IHistory />, perm: ['audit.view'] },
+    ],
+  },
+];
+
+const TITLES: [RegExp, string][] = [
+  [/^\/orders\/.+/, 'รายละเอียดคำสั่งจอง'],
+  [/^\/orders/, 'คำสั่งจอง'],
+  [/^\/customers\/.+/, 'ข้อมูลลูกค้า'],
+  [/^\/customers/, 'ลูกค้า'],
+  [/^\/dispatch/, 'Smart Dispatch'],
+  [/^\/approvals/, 'อนุมัติ OT / ค่าใช้จ่าย'],
+  [/^\/drivers/, 'คนขับรถ'],
+  [/^\/finance/, 'การเงิน / บัญชี'],
+  [/^\/cms/, 'เนื้อหาเว็บไซต์'],
+  [/^\/it\/users/, 'ผู้ใช้งาน'],
+  [/^\/it\/roles/, 'User Matrix'],
+  [/^\/it\/audit/, 'Audit Log'],
+  [/^\/it/, 'IT Dashboard'],
+  [/^\/account/, 'บัญชีของฉัน'],
+  [/^\/?$/, 'แดชบอร์ด'],
+];
+
+export default function Shell({ children }: { children: ReactNode }) {
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        <Frame>{children}</Frame>
+      </ToastProvider>
+    </AuthProvider>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  const { session, can, logout } = useAuth();
+  // Depending on render phase usePathname may give the public (secret) or internal (/admin) path.
+  const raw = usePathname();
+  const path = ADMIN_BASE !== '/admin' && (raw === '/admin' || raw.startsWith('/admin/')) ? ADMIN_BASE + raw.slice(6) : raw;
+  const rel = path.slice(ADMIN_BASE.length) || '/';
+  const [open, setOpen] = useState(false);
+  const [reviewCount, setReviewCount] = useState<number | null>(null);
+
+  useEffect(() => setOpen(false), [path]);
+
+  useEffect(() => {
+    if (!session || !can('orders.view')) return;
+    api.get<{ counts: { review: number } }>('/orders?per_page=1').then((r) => setReviewCount(r.counts.review)).catch(() => {});
+  }, [session, can, path]);
+
+  if (!session) return <Loading label="กำลังตรวจสอบสิทธิ์…" />;
+
+  const isOn = (href: string) => (href === ap() ? path === ap() : path === href || path.startsWith(href + '/')) && !(href === ap('/it') && path !== ap('/it'));
+  const title = TITLES.find(([re]) => re.test(rel))?.[1] ?? 'AP756';
+  const initials = session.user.name.trim().slice(0, 1).toUpperCase();
+
+  return (
+    <div className={`shell ${open ? 'open' : ''}`}>
+      <div className="scrim" onClick={() => setOpen(false)} />
+      <aside className="side" aria-label="เมนูหลัก">
+        <Link href={ap()} className="brand">
+          <span className="brand-mark">AP</span>
+          <span>
+            <b>AP756</b>
+            <span>BACK OFFICE</span>
+          </span>
+        </Link>
+        <nav className="nav">
+          {NAV.map((g) => {
+            const items = g.items.filter((i) => can(...i.perm));
+            if (!items.length) return null;
+            return (
+              <div className="nav-group" key={g.title}>
+                <div className="nav-title">{g.title}</div>
+                {items.map((i) => (
+                  <Link key={i.href} href={i.href} className={isOn(i.href) ? 'on' : ''} aria-current={isOn(i.href) ? 'page' : undefined}>
+                    {i.icon}
+                    <span>{i.label}</span>
+                    {i.badge === 'review' && reviewCount ? <span className="count" title="รอยืนยันราคา">{reviewCount}</span> : null}
+                  </Link>
+                ))}
+              </div>
+            );
+          })}
+          <div className="nav-group">
+            <div className="nav-title">ทางลัด</div>
+            <a href="/" target="_blank" rel="noopener noreferrer">
+              <IExternal />
+              <span>เปิดหน้าเว็บไซต์</span>
+            </a>
+          </div>
+        </nav>
+        <div className="side-foot">
+          <div className="me">
+            <span className="avatar">{initials}</span>
+            <div className="grow">
+              <b>{session.user.name}</b>
+              <span>{session.user.role?.name}</span>
+            </div>
+          </div>
+          <nav className="nav">
+            <Link href={ap('/account')} className={path.startsWith(ap('/account')) ? 'on' : ''}>
+              <IKey />
+              <span>เปลี่ยนรหัสผ่าน</span>
+            </Link>
+            <a
+              href="#logout"
+              onClick={(e) => {
+                e.preventDefault();
+                logout();
+              }}
+            >
+              <ILogout />
+              <span>ออกจากระบบ</span>
+            </a>
+          </nav>
+        </div>
+      </aside>
+      <div className="main">
+        <header className="topbar">
+          <button className="ibtn burger" onClick={() => setOpen(true)} aria-label="เปิดเมนู">
+            <IMenu />
+          </button>
+          <h1 className="grow">{title}</h1>
+          <span className="badge red hide-sm">{session.user.role?.name}</span>
+        </header>
+        <main className="content">{children}</main>
+      </div>
+    </div>
+  );
+}

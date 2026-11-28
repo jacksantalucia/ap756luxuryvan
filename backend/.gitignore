@@ -1,0 +1,21 @@
+/vendor
+/node_modules
+.env
+.env.*.local
+.phpunit.result.cache
+/bootstrap/cache/*.php
+
+# Runtime data: uploads (trip photos, signatures, receipts), PDF temp, caches, logs.
+# Keep only the empty folders Laravel needs (.gitkeep).
+/storage/app/*
+!/storage/app/.gitkeep
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitkeep
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitkeep
+/storage/framework/views/*
+!/storage/framework/views/.gitkeep
+/storage/framework/testing/
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/*.key

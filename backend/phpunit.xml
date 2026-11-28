@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true">
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <!-- Separate database: feature tests wipe it on every run. -->
+        <env name="DB_DATABASE" value="ap756_test" force="true"/>
+        <env name="ADMIN_SEED_PASSWORD" value="" force="true"/>
+        <env name="ADMIN_API_PREFIX" value="admin" force="true"/>
+        <env name="APP_KEY" value="base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10="/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="BOOKING_DEPOSIT_PERCENT" value="30"/>
+        <env name="BEAM_WEBHOOK_SECRET" value="KOFELguf5L1ltuDlkDHGUkPPnQhrgYYijTR4Fqh7APc="/>
+    </php>
+</phpunit>

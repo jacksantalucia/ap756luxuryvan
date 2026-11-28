@@ -1,0 +1,247 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { dapi, durationText, tDate, type JobCard } from '@/lib/driver/api';
+import Van3D from '@/components/Van3D';
+import { useToast } from '@/components/driver/Shell';
+import { IBell, IUser, IVan, IX } from '@/components/driver/icons';
+
+type Home = {
+  driver: { name: string; nickname: string | null; is_available: boolean };
+  vehicle_today: { vehicle_id: number | null; vehicle: string | null; slug: string | null; plate_no: string | null; color: string | null; body_style: 'van' | 'mpv' | null };
+  offers: JobCard[];
+  today: JobCard[];
+  upcoming: JobCard[];
+  clocked_in: boolean;
+  vehicles: { id: number; name: string; slug: string }[];
+};
+
+const greeting = () => {
+  const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hour12: false }));
+  return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดี' : 'สวัสดีตอนเย็น';
+};
+
+function Countdown({ until, onDone }: { until: string; onDone: () => void }) {
+  const [left, setLeft] = useState(() => new Date(until).getTime() - Date.now());
+  useEffect(() => {
+    const t = setInterval(() => {
+      const l = new Date(until).getTime() - Date.now();
+      setLeft(l);
+      if (l <= 0) {
+        clearInterval(t);
+        onDone();
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [until, onDone]);
+  const s = Math.max(0, Math.floor(left / 1000));
+  return <span className="num">{String(Math.floor(s / 60)).padStart(2, '0')}:{String(s % 60).padStart(2, '0')}</span>;
+}
+
+const place = (a: string) => a.split(/[,(]/)[0].trim();
+
+export default function JobsPage() {
+  const toast = useToast();
+  const [data, setData] = useState<Home | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [vehicleOpen, setVehicleOpen] = useState(false);
+  const offersRef = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(() => dapi.get<Home>('/home').then(setData).catch((e) => setError(e.message)), []);
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 30000); // new offers appear without reloading
+    return () => clearInterval(t);
+  }, [load]);
+
+  const respond = async (code: string, accept: boolean) => {
+    setBusy(code + accept);
+    try {
+      await dapi.post(`/jobs/${code}/respond`, { accept });
+      toast(accept ? 'รับงานแล้ว' : 'ปฏิเสธงานแล้ว');
+      load();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'ทำรายการไม่สำเร็จ', true);
+      load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggle = async (on: boolean) => {
+    setData((d) => (d ? { ...d, driver: { ...d.driver, is_available: on } } : d));
+    try {
+      await dapi.post('/availability', { is_available: on });
+      toast(on ? 'เปิดรับงานแล้ว' : 'ปิดรับงานแล้ว');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ', true);
+      load();
+    }
+  };
+
+  if (error && !data) return <div className="center"><div className="notice red">{error}</div></div>;
+  if (!data) return <div className="center"><span className="spinner dark" /></div>;
+
+  const today = new Date().toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const done = data.today.filter((j) => j.trip_status === 'closed' || j.status === 'completed').length;
+  const nextIdx = data.today.findIndex((j) => j.trip_status !== 'closed' && j.status !== 'completed' && !j.is_cancelled);
+
+  return (
+    <>
+      <header className="hero">
+        <div className="hero-top">
+          <div>
+            <div className="date">{today}</div>
+            <h1>{greeting()} คุณ{data.driver.nickname || data.driver.name.split(' ')[0]}</h1>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <Link href="/driver/account" className="bell" aria-label="บัญชีของฉัน"><IUser /></Link>
+            <button className="bell" aria-label={`งานใหม่ ${data.offers.length} งาน`} onClick={() => offersRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+              <IBell />
+              {data.offers.length > 0 && <i />}
+            </button>
+          </div>
+        </div>
+        <label className="avail">
+          <span>สถานะ: {data.driver.is_available ? 'พร้อมรับงาน' : 'ปิดรับงาน'}</span>
+          <span className="switch">
+            <input type="checkbox" role="switch" checked={data.driver.is_available} onChange={(e) => toggle(e.target.checked)} aria-label="พร้อมรับงาน" />
+            <span />
+          </span>
+        </label>
+      </header>
+
+      <div className="pad stack">
+        <div className="card vehicle-card lift">
+          <div className="vehicle-pic">
+            {data.vehicle_today.slug ? (
+              <Van3D key={data.vehicle_today.slug} slug={data.vehicle_today.slug} body={data.vehicle_today.body_style} color={data.vehicle_today.color ?? '#f2f2f5'} height={74} autoRotate={false} interactive={false} hint={false} initialAngle={-28} />
+            ) : (
+              <IVan size={34} />
+            )}
+          </div>
+          <div className="grow">
+            <div className="sm mut">รถที่ใช้วันนี้</div>
+            <div className="b" style={{ fontSize: 17, lineHeight: 1.3 }}>
+              {data.vehicle_today.plate_no ?? 'ยังไม่ระบุทะเบียน'} · {data.vehicle_today.vehicle?.replace(/^(Toyota|Mercedes-Benz) /, '') ?? '-'}
+            </div>
+          </div>
+          <button className="linkbtn" onClick={() => setVehicleOpen(true)}>เปลี่ยนรถ</button>
+        </div>
+
+        {data.offers.map((o) => (
+          <div className="offer-wrap" key={o.code} ref={offersRef}>
+            <div className="offer">
+              <div className="row between">
+                <span className="tag red">งานใหม่</span>
+                {o.offer_expires_at && (
+                  <span className="red b sm">
+                    ตอบรับภายใน <Countdown until={o.offer_expires_at} onDone={load} />
+                  </span>
+                )}
+              </div>
+              <div className="route">{place(o.pickup_address)} → {place(o.dropoff_address)}</div>
+              <div className="ink2 sm" style={{ marginTop: 4 }}>
+                {o.code} · {tDate(o.pickup_at)} {o.pickup_time} · {o.passengers} คน · {o.vehicle}
+              </div>
+              <div className="btns">
+                <button className="btn ghost" disabled={!!busy} onClick={() => respond(o.code, false)}>{busy === o.code + 'false' ? <span className="spinner dark" /> : 'ปฏิเสธ'}</button>
+                <button className="btn" disabled={!!busy} onClick={() => respond(o.code, true)}>{busy === o.code + 'true' ? <span className="spinner" /> : 'รับงาน'}</button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <section className="pad">
+        <div className="sec-title">
+          <h2>งานวันนี้</h2>
+          <span className="mut">{data.today.length} งาน · เสร็จ {done}</span>
+        </div>
+        {data.today.length === 0 ? (
+          <div className="card empty">วันนี้ยังไม่มีงาน</div>
+        ) : (
+          <div className="tl">
+            {data.today.map((j, i) => {
+              const isDone = j.trip_status === 'closed' || j.status === 'completed';
+              const isNext = i === nextIdx;
+              const mins = Math.round((new Date(j.pickup_at).getTime() - Date.now()) / 60000);
+              return [
+                <div key={j.code + 't'} className={`tl-time ${isNext ? 'next' : ''}`}>{j.pickup_time}</div>,
+                <Link key={j.code} href={`/driver/jobs/${j.code}`} className={`card job ${isNext ? 'next' : ''} ${isDone || j.is_cancelled ? 'done' : ''}`}>
+                  <div className="row between" style={{ alignItems: 'flex-start' }}>
+                    <h3 className="grow">{place(j.pickup_address)} → {place(j.dropoff_address)}</h3>
+                    {j.is_cancelled ? <span className="tag grey">ยกเลิก</span> : isDone ? <span className="tag green">เสร็จแล้ว</span> : j.trip_status ? <span className="tag red">กำลังทำงาน</span> : isNext ? <span className="tag soft">ถัดไป</span> : <span className="tag grey">รอ</span>}
+                  </div>
+                  <div className="mut sm" style={{ marginTop: 4 }}>
+                    {j.code} · {j.customer_name}
+                    {isNext && !j.trip_status && mins > 0 && <> · อีก {mins >= 60 ? durationText(mins) : `${mins} นาที`}</>}
+                  </div>
+                  {isNext && (
+                    <div className="chips">
+                      {j.distance_km ? <span className="chip">{Math.round(j.distance_km)} กม.</span> : null}
+                      <span className="chip">~{durationText(j.duration_min)}</span>
+                      <span className="chip">{j.passengers} คน</span>
+                    </div>
+                  )}
+                </Link>,
+              ];
+            })}
+          </div>
+        )}
+
+        {data.upcoming.length > 0 && (
+          <>
+            <div className="sec-title"><h2>งานถัดไป</h2><span className="mut">7 วันข้างหน้า</span></div>
+            {data.upcoming.map((j) => (
+              <Link key={j.code} href={`/driver/jobs/${j.code}`} className="card job">
+                <div className="row between">
+                  <h3 className="grow ell">{place(j.pickup_address)} → {place(j.dropoff_address)}</h3>
+                  <span className="tag grey">{tDate(j.pickup_at)} {j.pickup_time}</span>
+                </div>
+                <div className="mut sm" style={{ marginTop: 4 }}>{j.code} · {j.customer_name} · {j.passengers} คน</div>
+              </Link>
+            ))}
+          </>
+        )}
+        {!data.clocked_in && (
+          <Link href="/driver/time" className="notice amber" style={{ display: 'block', marginTop: 14 }}>
+            ยังไม่ได้ลงเวลาเข้างานวันนี้ · แตะเพื่อลงเวลา
+          </Link>
+        )}
+      </section>
+
+      {vehicleOpen && <VehicleSheet data={data} onClose={() => setVehicleOpen(false)} onSaved={(d) => { setData(d); setVehicleOpen(false); toast('เปลี่ยนรถวันนี้แล้ว'); }} />}
+    </>
+  );
+}
+
+function VehicleSheet({ data, onClose, onSaved }: { data: Home; onClose: () => void; onSaved: (d: Home) => void }) {
+  const [vehicleId, setVehicleId] = useState(String(data.vehicle_today.vehicle_id ?? data.vehicles[0]?.id ?? ''));
+  const [plate, setPlate] = useState(data.vehicle_today.plate_no ?? '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const save = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      onSaved(await dapi.post<Home>('/vehicle-today', { vehicle_id: Number(vehicleId), plate_no: plate.trim() }));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ');
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="ov" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal stack" role="dialog" aria-modal="true" aria-label="เปลี่ยนรถวันนี้">
+        <div className="row between"><h2 style={{ fontSize: 20 }}>รถที่ใช้วันนี้</h2><button className="back" style={{ width: 40, height: 40 }} onClick={onClose} aria-label="ปิด"><IX size={18} /></button></div>
+        <div className="fld"><label>รุ่นรถ</label><select className="inp" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>{data.vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div>
+        <div className="fld"><label>ทะเบียนรถ</label><input className="inp" value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="เช่น กข 1234" /></div>
+        {err && <div className="err">{err}</div>}
+        <button className="btn block" disabled={busy || !plate.trim()} onClick={save}>{busy ? <span className="spinner" /> : 'บันทึก'}</button>
+      </div>
+    </div>
+  );
+}

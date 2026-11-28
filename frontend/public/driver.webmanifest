@@ -1,0 +1,10 @@
+{
+  "name": "AP756 Driver Portal",
+  "short_name": "AP756 Driver",
+  "start_url": "/driver",
+  "scope": "/driver",
+  "display": "standalone",
+  "background_color": "#f6f3f4",
+  "theme_color": "#c8102e",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

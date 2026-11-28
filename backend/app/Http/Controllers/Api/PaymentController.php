@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Booking;
+use App\Models\Payment;
+use App\Services\BeamPayment;
+use App\Services\PaymentSettlement;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+class PaymentController extends Controller
+{
+    /** Creates a Beam payment link for a booking and returns the checkout URL. */
+    public function store(Request $request, Booking $booking, BeamPayment $beam)
+    {
+        $data = $request->validate([
+            'method' => ['required', 'in:card,qr_promptpay'],
+            'plan' => ['required', 'in:deposit,full'],
+        ]);
+
+        if (in_array($booking->status, [Booking::STATUS_PAID, Booking::STATUS_CANCELLED, Booking::STATUS_EXPIRED, Booking::STATUS_COMPLETED], true)) {
+            return response()->json(['message' => 'การจองนี้ไม่สามารถชำระเงินได้แล้ว'], 409);
+        }
+
+        $outstanding = $booking->outstandingAmount();
+        if ($outstanding <= 0) {
+            return response()->json(['message' => 'การจองนี้ชำระครบแล้ว'], 409);
+        }
+        $deposit = $booking->depositAmount();
+        // A deposit only makes sense before anything has been paid.
+        $amount = ($data['plan'] === 'deposit' && (int) $booking->paid_amount === 0) ? min($deposit, $outstanding) : $outstanding;
+
+        $payment = $booking->payments()->create([
+            'provider' => 'beam',
+            'method' => $data['method'],
+            'plan' => $amount < $outstanding ? 'deposit' : 'full',
+            'amount_satang' => $amount * 100,
+            'reference_id' => $booking->code.'-'.Str::upper(Str::random(6)),
+            'status' => Payment::STATUS_PENDING,
+        ]);
+
+        try {
+            $link = $beam->createPaymentLink($payment, $booking->load('vehicle'));
+        } catch (RuntimeException $e) {
+            $payment->update(['status' => Payment::STATUS_FAILED]);
+
+            return response()->json(['message' => $e->getMessage()], 502);
+        }
+
+        $payment->update(['payment_link_id' => $link['id'], 'checkout_url' => $link['url']]);
+
+        return response()->json([
+            'payment_id' => $payment->id,
+            'amount' => $amount,
+            'checkout_url' => $link['url'],
+            'mock' => $beam->isMock(),
+        ], 201);
+    }
+
+    /** Mock mode only — lets the local fake checkout page confirm the payment. */
+    public function mockComplete(Payment $payment, BeamPayment $beam, PaymentSettlement $settlement)
+    {
+        abort_unless($beam->isMock() && str_starts_with((string) $payment->payment_link_id, 'mock_'), 404);
+
+        $settlement->markPaid($payment, ['mock' => true], 'mock_charge_'.$payment->id);
+
+        return response()->json(['ok' => true, 'booking' => $payment->booking()->value('code')]);
+    }
+}

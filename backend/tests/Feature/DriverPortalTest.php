@@ -1,0 +1,233 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\Customer;
+use App\Models\Driver;
+use App\Models\Expense;
+use App\Models\Role;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\WorkDay;
+use App\Services\FinanceReport;
+use App\Services\JobOffers;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\VehicleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class DriverPortalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PW = 'Admin-Pass-2026';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed([VehicleSeeder::class, RoleSeeder::class]);
+        Storage::fake('local');
+    }
+
+    private function cookieFrom($res, string $name): string
+    {
+        return collect($res->headers->getCookies())->first(fn ($c) => $c->getName() === $name)->getValue();
+    }
+
+    private function adminToken(string $role = 'it_admin'): string
+    {
+        User::firstOrCreate(['email' => "$role@t.local"], ['name' => 'Admin', 'password' => self::PW, 'role_id' => Role::where('key', $role)->value('id')]);
+        $this->flushHeaders();
+
+        return $this->cookieFrom($this->postJson('/api/admin/auth/login', ['email' => "$role@t.local", 'password' => self::PW])->assertOk(), config('rbac.cookie'));
+    }
+
+    private function asAdmin(string $t)
+    {
+        return $this->withCredentials()->withUnencryptedCookie(config('rbac.cookie'), $t)->withHeader('X-Requested-With', 'XMLHttpRequest');
+    }
+
+    private function asDriver(string $t)
+    {
+        return $this->withCredentials()->withUnencryptedCookie('ap756_driver', $t)->withHeader('X-Requested-With', 'XMLHttpRequest');
+    }
+
+    /** Creates a driver with a portal account (password already changed) and returns [driver, token]. */
+    private function driverWithAccount(string $phone = '0812345678', string $name = 'สมศักดิ์'): array
+    {
+        $admin = $this->adminToken('manager');
+        $driver = Driver::create(['name' => $name, 'phone' => $phone, 'status' => 'active', 'languages' => ['th'], 'vehicle_id' => Vehicle::first()->id, 'plate_no' => 'กข 1234']);
+        $temp = $this->asAdmin($admin)->postJson("/api/admin/drivers/{$driver->id}/account")->assertOk()->json('temporary_password');
+        $this->flushHeaders();
+
+        $login = $this->postJson('/api/driver/auth/login', ['phone' => '081-234-'.substr($phone, -4), 'password' => $temp])->assertOk()->assertJsonPath('must_change_password', true);
+        $token = $this->cookieFrom($login, 'ap756_driver');
+        $this->asDriver($token)->getJson('/api/driver/home')->assertForbidden()->assertJson(['code' => 'password_change_required']);
+        $this->asDriver($token)->postJson('/api/driver/auth/password', ['current_password' => $temp, 'password' => 'Drive2026ok', 'password_confirmation' => 'Drive2026ok'])->assertOk();
+        $this->flushHeaders();
+
+        return [$driver->fresh(), $token];
+    }
+
+    private function booking(array $attrs = []): Booking
+    {
+        $c = Customer::firstOrCreate(['phone' => '0899999999'], ['name' => 'คุณวิภา', 'tags' => []]);
+
+        return Booking::create($attrs + [
+            'vehicle_id' => Vehicle::first()->id, 'customer_id' => $c->id, 'customer_name' => $c->name, 'phone' => $c->phone,
+            'service_type' => 'private', 'rental_type' => 'transfer', 'pickup_address' => 'โรงแรมสยาม', 'dropoff_address' => 'พัทยา',
+            'pickup_at' => now()->addHour(), 'passengers' => 4, 'distance_km' => 147, 'estimated_price' => 5000,
+            'price_breakdown' => [], 'status' => Booking::STATUS_CONFIRMED,
+        ]);
+    }
+
+    public function test_tokens_are_bound_to_their_portal(): void
+    {
+        [, $driverToken] = $this->driverWithAccount();
+        // Driver token cannot reach the back office, even sent as the admin cookie or a bearer token.
+        $this->withCredentials()->withUnencryptedCookie(config('rbac.cookie'), $driverToken)->getJson('/api/admin/auth/me')->assertUnauthorized();
+        $this->withToken($driverToken)->getJson('/api/admin/auth/me')->assertUnauthorized();
+
+        $adminToken = $this->adminToken();
+        $this->flushHeaders();
+        $this->asDriver($adminToken)->getJson('/api/driver/home')->assertUnauthorized();
+
+        // Driver accounts cannot sign in to the back office.
+        $this->postJson('/api/admin/auth/login', ['email' => 'driver-1@drivers.ap756.local', 'password' => 'Drive2026ok'])->assertStatus(422);
+    }
+
+    public function test_driver_only_sees_own_jobs_and_accepts_offer(): void
+    {
+        [$driver, $token] = $this->driverWithAccount();
+        $other = Driver::create(['name' => 'อื่น', 'phone' => '0800000001', 'status' => 'active', 'languages' => ['th']]);
+        $mine = $this->booking();
+        $theirs = $this->booking(['phone' => '0899999998']);
+        app(JobOffers::class)->offer($mine, $driver);
+        app(JobOffers::class)->offer($theirs, $other);
+        $this->assertSame('pending', $mine->fresh()->driver_response);
+        $this->assertSame('accepted', $theirs->fresh()->driver_response); // no portal account → accepted
+
+        $home = $this->asDriver($token)->getJson('/api/driver/home')->assertOk();
+        $this->assertCount(1, $home->json('offers'));
+        $this->asDriver($token)->getJson("/api/driver/jobs/{$theirs->code}")->assertNotFound();
+        $this->asDriver($token)->getJson("/api/driver/jobs/{$mine->code}")->assertOk()->assertJsonPath('phone', '0899999999');
+
+        $this->asDriver($token)->postJson("/api/driver/jobs/{$mine->code}/respond", ['accept' => true])->assertOk();
+        $this->assertSame('accepted', $mine->fresh()->driver_response);
+        $this->assertCount(1, $this->asDriver($token)->getJson('/api/driver/home')->json('today'));
+    }
+
+    public function test_declined_and_expired_offers_go_back_to_dispatch(): void
+    {
+        [$driver, $token] = $this->driverWithAccount();
+        $a = $this->booking();
+        $b = $this->booking(['phone' => '0899999997']);
+        app(JobOffers::class)->offer($a, $driver);
+        app(JobOffers::class)->offer($b, $driver);
+
+        $this->asDriver($token)->postJson("/api/driver/jobs/{$a->code}/respond", ['accept' => false])->assertOk();
+        $a->refresh();
+        $this->assertNull($a->driver_id);
+        $this->assertSame('declined', $a->driver_response);
+        $this->assertContains($driver->id, $a->declined_driver_ids);
+
+        $b->update(['offer_expires_at' => now()->subMinute()]);
+        $this->assertSame(1, app(JobOffers::class)->expireStale());
+        $this->assertNull($b->fresh()->driver_id);
+        $this->assertSame('expired', $b->fresh()->driver_response);
+    }
+
+    public function test_trip_steps_are_in_order_and_closing_completes_the_booking(): void
+    {
+        [$driver, $token] = $this->driverWithAccount();
+        $job = $this->booking();
+        app(JobOffers::class)->offer($job, $driver);
+        $api = fn () => $this->asDriver($token);
+
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'started'])->assertStatus(422); // not accepted yet
+        $api()->postJson("/api/driver/jobs/{$job->code}/respond", ['accept' => true])->assertOk();
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'arrived'])->assertStatus(422); // skipped a step
+        foreach (['started', 'arrived'] as $s) {
+            $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => $s, 'lat' => 13.74, 'lng' => 100.53])->assertOk();
+        }
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'picked_up', 'odometer' => 48215])->assertOk();
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off', 'odometer' => 48100])->assertStatus(422); // lower than start
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off', 'odometer' => 48362])->assertOk();
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'closed'])->assertOk()->assertJsonPath('trip_status', 'closed');
+
+        $job->refresh();
+        $this->assertSame(Booking::STATUS_COMPLETED, $job->status);
+        $this->assertSame(48215, $job->odometer_start);
+        $this->assertSame(48362, $job->odometer_end);
+        $this->assertSame(5, $job->tripEvents()->count());
+    }
+
+    public function test_media_upload_accepts_images_only_and_is_private(): void
+    {
+        [$driver, $token] = $this->driverWithAccount();
+        $job = $this->booking();
+        app(JobOffers::class)->offer($job, $driver);
+        $this->asDriver($token)->postJson("/api/driver/jobs/{$job->code}/respond", ['accept' => true]);
+
+        $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'cabin', 'file' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertStatus(422);
+        $ok = $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'cabin', 'file' => UploadedFile::fake()->image('cabin.jpg', 800, 600), 'lat' => 13.7, 'lng' => 100.5], ['Accept' => 'application/json'])->assertCreated();
+        $id = $ok->json('id');
+        $this->asDriver($token)->get("/api/driver/media/{$id}")->assertOk();
+        // Without the driver's cookie the file is not served.
+        $this->flushHeaders();
+        $this->unencryptedCookies = [];
+        $this->withCredentials = false;
+        $this->getJson("/api/driver/media/{$id}")->assertUnauthorized();
+
+        $admin = $this->adminToken();
+        $this->asAdmin($admin)->get("/api/admin/orders/{$job->code}/media/{$id}")->assertOk();
+    }
+
+    public function test_clock_out_calculates_ot_and_allowance_and_approval_creates_expense(): void
+    {
+        [$driver, $token] = $this->driverWithAccount();
+        $this->booking(['driver_id' => $driver->id, 'driver_response' => 'accepted', 'pickup_at' => now()->setTime(12, 0)]); // 147 km → allowance
+        WorkDay::create(['driver_id' => $driver->id, 'work_date' => now()->toDateString(), 'clock_in' => now()->subMinutes(11 * 60 + 20)]);
+
+        $res = $this->asDriver($token)->postJson('/api/driver/time/clock-out')->assertOk();
+        $this->assertSame(80, $res->json('today.ot_minutes'));         // 11:20 worked − 10:00 regular
+        $this->assertSame(200, $res->json('today.ot_amount'));         // 1.33 h × ฿150
+        $this->assertSame(200, $res->json('today.allowance'));
+        $this->assertSame('pending', $res->json('today.status'));
+
+        $this->flushHeaders();
+        $admin = $this->adminToken('manager');
+        $day = WorkDay::first();
+        $this->asAdmin($admin)->postJson("/api/admin/work-days/{$day->id}/review", ['decision' => 'approved'])->assertOk();
+        $this->assertDatabaseHas('expenses', ['category' => 'salary', 'amount' => 400, 'driver_id' => $driver->id, 'status' => 'approved']);
+    }
+
+    public function test_driver_expenses_wait_for_approval_before_counting_in_reports(): void
+    {
+        [$driver, $token] = $this->driverWithAccount();
+        $this->asDriver($token)->post('/api/driver/expenses', ['category' => 'fuel', 'amount' => 1820, 'liters' => 52.4, 'odometer' => 48215, 'receipt' => UploadedFile::fake()->image('r.jpg')], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('pending', 1);
+        $e = Expense::first();
+        $this->assertTrue($e->from_driver);
+        $today = now()->toDateString();
+        $this->assertSame(0, (new FinanceReport($today, $today))->summary()['expenses']);
+
+        $this->flushHeaders();
+        $admin = $this->adminToken('accountant');
+        $this->asAdmin($admin)->get("/api/admin/expenses/{$e->id}/receipt")->assertOk();
+        $this->asAdmin($admin)->postJson("/api/admin/expenses/{$e->id}/review", ['decision' => 'approved'])->assertOk();
+        $this->assertSame(1820, (new FinanceReport($today, $today))->summary()['expenses']);
+    }
+
+    public function test_login_by_phone_locks_after_five_failures(): void
+    {
+        $this->driverWithAccount();
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/driver/auth/login', ['phone' => '0812345678', 'password' => 'wrong'])->assertStatus(422);
+        }
+        $this->postJson('/api/driver/auth/login', ['phone' => '0812345678', 'password' => 'Drive2026ok'])->assertStatus(429);
+    }
+}

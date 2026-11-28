@@ -1,0 +1,88 @@
+import type { Seat, Vehicle } from './types';
+
+/**
+ * Offline copy of backend/database/seeders/VehicleSeeder.php.
+ * Used only when the API cannot be reached so the site still renders.
+ */
+const driver: Seat = { t: 'driver', name: 'คนขับมืออาชีพ', f: ['ใบขับขี่สาธารณะ', 'แต่งกายสุภาพ'] };
+const front: Seat = { t: 'front', name: 'เบาะหน้าข้างคนขับ', f: ['เข็มขัดนิรภัย 3 จุด', 'ช่องชาร์จ USB'] };
+const gap: Seat = { t: 'gap' };
+const vipCaptain: Seat = { t: 'captain', name: 'VIP Captain Seat', f: ['เบาะหนังแท้', 'ปรับเอนได้', 'ที่วางแขน', 'ช่องชาร์จ USB'] };
+const lounge40: Seat = { t: 'captain', name: 'Executive Lounge Seat', f: ['ปรับเอนไฟฟ้า + ที่พักขา', 'ระบบนวด', 'เบาะทำความร้อน/เย็น', 'โต๊ะพับในตัว', 'จอควบคุมส่วนตัว'] };
+const lounge30: Seat = { t: 'captain', name: 'Pilot Seat', f: ['ปรับเอนไฟฟ้า', 'ที่พักขาไฟฟ้า', 'เบาะหนัง', 'ที่วางแขนพับได้'] };
+const bench: Seat = { t: 'bench', name: 'เบาะแถวหลัง', f: ['เบาะหนัง', 'ปรับเอนได้', 'ช่องแอร์ส่วนตัว'] };
+
+export const fallbackFleet: Vehicle[] = [
+  {
+    slug: 'mercedes-benz-sprinter', brand: 'Mercedes-Benz', model: 'Sprinter VIP', name: 'Mercedes-Benz Sprinter VIP',
+    tagline: 'First Class on the road สำหรับกรุ๊ปผู้บริหาร',
+    description: 'ห้องโดยสารสูงโปร่ง ยืนได้สบาย เบาะ Captain Seat หนังแท้ ไฟ Ambient Light ทีวีและระบบเสียงคุณภาพ เหมาะกับคณะผู้บริหาร งานสัมมนา และทริปครอบครัวใหญ่',
+    seats: 10, luggage: 8, color: '#1b1b22', body_style: 'van', badge: 'Flagship', rating: 5,
+    pricing: { base_fare: 3500, included_km: 20, price_per_km: 25, hourly_rate: 1300, min_hours: 4, daily_rate: 9500 },
+    amenities: ['Wi-Fi', 'ทีวี + ระบบเสียง', 'Ambient Light', 'ตู้เย็นมินิบาร์', 'น้ำดื่ม', 'ผ้าเย็น', 'ช่องชาร์จทุกที่นั่ง', 'ห้องโดยสารสูงยืนได้'],
+    seat_layout: [[front, driver], [vipCaptain, gap, vipCaptain], [vipCaptain, gap, vipCaptain], [vipCaptain, gap, vipCaptain], [bench, bench, bench]],
+  },
+  {
+    slug: 'toyota-alphard-40', brand: 'Toyota', model: 'ALPHARD 40', name: 'Toyota ALPHARD 40',
+    tagline: 'Executive Lounge รุ่นล่าสุด หรูระดับเฟิร์สคลาส',
+    description: 'Alphard โฉมใหม่ล่าสุด เบาะ Executive Lounge ปรับไฟฟ้าพร้อมระบบนวด ห้องโดยสารเงียบพิเศษ หลังคาซันรูฟคู่ เหมาะกับ VIP รับส่งสนามบินและงานธุรกิจระดับสูง',
+    seats: 6, luggage: 4, color: '#f2f2f5', body_style: 'mpv', badge: 'ใหม่ล่าสุด', rating: 5,
+    pricing: { base_fare: 3900, included_km: 20, price_per_km: 28, hourly_rate: 1500, min_hours: 4, daily_rate: 10900 },
+    amenities: ['Wi-Fi', 'เบาะนวด', 'ซันรูฟคู่', 'ม่านไฟฟ้า', 'จอควบคุมส่วนตัว', 'น้ำดื่ม', 'ผ้าเย็น', 'ช่องชาร์จ'],
+    seat_layout: [[front, driver], [lounge40, gap, lounge40], [bench, bench, bench]],
+  },
+  {
+    slug: 'toyota-alphard-30', brand: 'Toyota', model: 'ALPHARD 30', name: 'Toyota ALPHARD 30',
+    tagline: 'หรูหรา นุ่มนวล คุ้มค่าที่สุดในระดับ VIP',
+    description: 'เบาะ Pilot Seat ปรับไฟฟ้าพร้อมที่พักขา ห้องโดยสารกว้าง ช่วงล่างนุ่มนวล เหมาะกับรับส่งสนามบิน ทริปครอบครัว และลูกค้าองค์กร',
+    seats: 6, luggage: 4, color: '#0f0f13', body_style: 'mpv', badge: 'ยอดนิยม', rating: 4.9,
+    pricing: { base_fare: 2900, included_km: 20, price_per_km: 22, hourly_rate: 1100, min_hours: 4, daily_rate: 7900 },
+    amenities: ['Wi-Fi', 'ประตูสไลด์ไฟฟ้า', 'ม่านบังแดด', 'น้ำดื่ม', 'ผ้าเย็น', 'ช่องชาร์จ'],
+    seat_layout: [[front, driver], [lounge30, gap, lounge30], [bench, bench, bench]],
+  },
+  {
+    slug: 'toyota-majesty', brand: 'Toyota', model: 'Majesty', name: 'Toyota Majesty',
+    tagline: 'VIP Van กว้างขวาง เหมาะกับกรุ๊ปและครอบครัว',
+    description: 'รถตู้ VIP พรีเมียม ภายในกว้าง เบาะ Captain Seat แถวกลาง ระบบแอร์ทั่วคัน ขับขี่นุ่มนวล ราคาเป็นมิตร เหมาะกับทริปต่างจังหวัดและงานสัมมนา',
+    seats: 9, luggage: 6, color: '#d91f33', body_style: 'van', badge: 'คุ้มค่า', rating: 4.9,
+    pricing: { base_fare: 2200, included_km: 20, price_per_km: 18, hourly_rate: 850, min_hours: 4, daily_rate: 5900 },
+    amenities: ['Wi-Fi', 'แอร์ทั่วคัน', 'ทีวี', 'น้ำดื่ม', 'ผ้าเย็น', 'ช่องชาร์จ'],
+    seat_layout: [[front, driver], [vipCaptain, gap, vipCaptain], [bench, bench, bench], [bench, bench, bench]],
+  },
+];
+
+/** Body proportions per model for the 3D renderer. */
+export const vanShape: Record<string, { length: number; height: number; hood: number; roof: number }> = {
+  'mercedes-benz-sprinter': { length: 330, height: 150, hood: 50, roof: 0.96 },
+  'toyota-alphard-40': { length: 290, height: 118, hood: 62, roof: 0.88 },
+  'toyota-alphard-30': { length: 285, height: 115, hood: 60, roof: 0.88 },
+  'toyota-majesty': { length: 310, height: 132, hood: 56, roof: 0.92 },
+};
+
+/** Generic proportions for vehicles added later in the CMS, by body style. */
+const bodyShape = {
+  van: { length: 318, height: 140, hood: 54, roof: 0.94 },
+  mpv: { length: 290, height: 118, hood: 62, roof: 0.88 },
+};
+
+/** Shape for the 3D model: the tuned one for known models, else the body-style default. */
+export function shapeFor(slug: string | undefined, body?: 'van' | 'mpv' | null) {
+  return (slug && vanShape[slug]) || bodyShape[body === 'van' ? 'van' : 'mpv'];
+}
+
+/**
+ * Real photos (transparent PNG cut-outs in /public/vehicles/<slug>/) used for the
+ * 360° viewer instead of the CSS model. `yaw` is the viewing angle: 0 = front,
+ * 90 = left side (nose pointing left), 180 = rear. `w`/`h` are the image sizes,
+ * used so every view is drawn at the same scale.
+ */
+export interface VanPhoto { src: string; yaw: number; w: number; h: number }
+
+export const vanPhotos: Record<string, VanPhoto[]> = {
+  'toyota-alphard-40': [
+    { src: '/vehicles/toyota-alphard-40/front.png', yaw: 0, w: 439, h: 387 },
+    { src: '/vehicles/toyota-alphard-40/front34.png', yaw: 45, w: 698, h: 409 },
+    { src: '/vehicles/toyota-alphard-40/side.png', yaw: 90, w: 939, h: 380 },
+    { src: '/vehicles/toyota-alphard-40/rear.png', yaw: 180, w: 393, h: 396 },
+  ],
+};

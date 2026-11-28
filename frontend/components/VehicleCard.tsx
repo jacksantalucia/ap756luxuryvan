@@ -1,0 +1,40 @@
+import Link from 'next/link';
+import { baht } from '@/lib/pricing';
+import type { Vehicle } from '@/lib/types';
+import { IconBag, IconNext, IconStar, IconUsers } from './Icons';
+import TiltCard from './TiltCard';
+import Van3D from './Van3D';
+
+export default function VehicleCard({ v, angle = -28 }: { v: Vehicle; angle?: number }) {
+  return (
+    <TiltCard className="vcard-tilt">
+      <Link href={`/vehicles/${v.slug}`} className="card vcard">
+        {v.badge && <span className="bdg">{v.badge}</span>}
+        <div className="vcard-stage">
+          <Van3D slug={v.slug} body={v.body_style} color={v.color} height={170} autoRotate={false} interactive={false} initialAngle={angle} hint={false} />
+        </div>
+        <div className="vcard-head">
+          <div className="vcard-title">
+            <div className="vcard-brand">{v.brand}</div>
+            <div className="vcard-name">{v.model}</div>
+          </div>
+          <span className="vcard-rating" aria-label={`คะแนน ${v.rating.toFixed(1)}`}>
+            <IconStar /> {v.rating.toFixed(1)}
+          </span>
+        </div>
+        <div className="vcard-specs">
+          <span className="spec-chip"><IconUsers size={14} /> {v.seats} ที่นั่ง</span>
+          <span className="spec-chip"><IconBag size={14} /> {v.luggage} กระเป๋า</span>
+        </div>
+        <div className="vcard-foot">
+          <span className="vcard-from">เริ่มต้น</span>
+          <span className="vcard-price">
+            {baht(v.pricing.base_fare)}
+            <small> / เที่ยว</small>
+          </span>
+        </div>
+        <span className="vcard-go" aria-hidden="true"><IconNext size={18} /></span>
+      </Link>
+    </TiltCard>
+  );
+}
