@@ -74,12 +74,21 @@ class OrderController extends Controller
             'adjustments.*.label' => ['required', 'string', 'max:80'],
             'adjustments.*.amount' => ['required', 'integer', 'between:-500000,500000'],
             'admin_note' => ['nullable', 'string', 'max:1000'],
+            // Optional: staff type the net price directly; the difference is stored as one adjustment line.
+            'final_price' => ['nullable', 'integer', 'between:0,5000000'],
         ]);
         if (in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_EXPIRED, Booking::STATUS_COMPLETED], true)) {
             return response()->json(['message' => 'ไม่สามารถแก้ราคาของงานที่ปิดแล้ว'], 422);
         }
 
-        $adjustments = collect($data['adjustments'] ?? [])->map(fn ($a) => ['label' => trim($a['label']), 'amount' => (int) $a['amount']])->values()->all();
+        $adjustments = collect($data['adjustments'] ?? [])->map(fn ($a) => ['label' => trim($a['label']), 'amount' => (int) $a['amount']])
+            ->reject(fn ($a) => isset($data['final_price']) && $a['label'] === Booking::PRICE_OVERRIDE_LABEL)->values()->all();
+        if (isset($data['final_price'])) {
+            $diff = (int) $data['final_price'] - ($booking->estimated_price + array_sum(array_column($adjustments, 'amount')));
+            if ($diff !== 0) {
+                $adjustments[] = ['label' => Booking::PRICE_OVERRIDE_LABEL, 'amount' => $diff];
+            }
+        }
         $final = max(0, $booking->estimated_price + array_sum(array_column($adjustments, 'amount')));
         if ($final < $booking->paid_amount) {
             return response()->json(['message' => 'ราคาสุทธิต่ำกว่ายอดที่ลูกค้าชำระแล้ว ('.number_format($booking->paid_amount).' บาท) กรุณาคืนเงินส่วนต่างก่อน'], 422);

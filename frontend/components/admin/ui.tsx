@@ -267,7 +267,7 @@ export function useConfirm() {
           <button className="btn ghost" onClick={() => close(false)}>
             ยกเลิก
           </button>
-          <button className={`btn ${state.danger ? '' : ''}`} onClick={() => close(true)} autoFocus>
+          <button className={`btn ${state.danger ? 'bad' : ''}`} onClick={() => close(true)} autoFocus>
             {state.ok}
           </button>
         </>

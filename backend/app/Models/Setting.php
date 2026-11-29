@@ -48,6 +48,35 @@ class Setting extends Model
             'allowance' => 200,          // out-of-town allowance per day
             'allowance_min_km' => 100,   // a trip this long (or a daily rental) earns the allowance
         ],
+        // Omnichannel: which channels are on, and the customer notification for each booking event.
+        // Placeholders: {name} {code} {vehicle} {pickup_at} {pickup} {dropoff} {total} {paid}
+        // {outstanding} {driver} {driver_phone} {plate} {reason} {link}
+        'omni_channels' => [
+            'line' => ['enabled' => true],
+            'facebook' => ['enabled' => true],
+            'whatsapp' => ['enabled' => true],
+            'wechat' => ['enabled' => true],
+            'sms' => ['enabled' => true],
+            'phone' => ['enabled' => true],
+        ],
+        'omni_notify' => [
+            'booking_created' => ['enabled' => true, 'template' => 'สวัสดีคุณ{name} AP756 ได้รับการจองเลขที่ {code} แล้ว ({vehicle} · {pickup_at}) ยอด {total} ชำระเงินได้ที่ {link}'],
+            'payment_received' => ['enabled' => true, 'template' => 'ได้รับชำระเงินการจอง {code} แล้ว ชำระแล้ว {paid} คงเหลือ {outstanding} ขอบคุณค่ะ'],
+            'price_confirmed' => ['enabled' => true, 'template' => 'ยืนยันราคาการจอง {code} แล้ว ราคาสุทธิ {total} ดูรายละเอียด {link}'],
+            'booking_confirmed' => ['enabled' => true, 'template' => 'ยืนยันการจอง {code} เรียบร้อย รับวันที่ {pickup_at} ที่ {pickup}'],
+            'driver_assigned' => ['enabled' => true, 'template' => 'คนขับของคุณสำหรับการจอง {code}: {driver} โทร {driver_phone} · {vehicle} ทะเบียน {plate}'],
+            'driver_on_way' => ['enabled' => true, 'template' => 'คนขับ {driver} กำลังเดินทางไปรับคุณ ติดตามสถานะได้ที่ {link}'],
+            'driver_arrived' => ['enabled' => true, 'template' => 'คนขับถึงจุดรับแล้ว ({pickup}) ทะเบียน {plate} โทร {driver_phone}'],
+            'trip_completed' => ['enabled' => true, 'template' => 'ส่งถึงปลายทางเรียบร้อย ขอบคุณที่ใช้บริการ AP756 Luxury Van ค่ะ ใบเสร็จและรายละเอียด {link}'],
+            'booking_cancelled' => ['enabled' => true, 'template' => 'การจอง {code} ถูกยกเลิกแล้ว ({reason}) สอบถามเพิ่มเติมตอบกลับข้อความนี้ได้เลยค่ะ'],
+        ],
+        'omni_quick_replies' => [
+            'items' => [
+                ['label' => 'ทักทาย', 'text' => 'สวัสดีค่ะ AP756 Luxury Van ยินดีให้บริการค่ะ สนใจเดินทางวันไหน จากที่ไหนไปที่ไหนคะ'],
+                ['label' => 'ขอข้อมูลจอง', 'text' => 'รบกวนแจ้ง วันเวลารับ จุดรับ-จุดส่ง จำนวนผู้โดยสาร และเบอร์โทรติดต่อด้วยค่ะ'],
+                ['label' => 'ขอบคุณ', 'text' => 'ขอบคุณที่ใช้บริการ AP756 Luxury Van ค่ะ'],
+            ],
+        ],
         'company' => [
             'legal_name' => 'AP756 Luxury Van',
             'tax_id' => null,

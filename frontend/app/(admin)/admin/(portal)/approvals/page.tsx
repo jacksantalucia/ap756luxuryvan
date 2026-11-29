@@ -52,7 +52,7 @@ export default function ApprovalsPage() {
 function ReasonModal({ title, onClose, onSubmit }: { title: string; onClose: () => void; onSubmit: (reason: string) => void }) {
   const [reason, setReason] = useState('');
   return (
-    <Modal title={title} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>ยกเลิก</button><button className="btn" disabled={!reason.trim()} onClick={() => onSubmit(reason.trim())}>ไม่อนุมัติ</button></>}>
+    <Modal title={title} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>ยกเลิก</button><button className="btn bad" disabled={!reason.trim()} onClick={() => onSubmit(reason.trim())}>ไม่อนุมัติ</button></>}>
       <Field label="เหตุผล (คนขับจะเห็นข้อความนี้)"><input className="inp" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus maxLength={200} /></Field>
     </Modal>
   );

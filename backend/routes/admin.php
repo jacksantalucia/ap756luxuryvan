@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DispatchController;
 use App\Http\Controllers\Admin\DriverController;
 use App\Http\Controllers\Admin\ExpenseController;
+use App\Http\Controllers\Admin\OmniController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RoleController;
@@ -62,6 +63,24 @@ Route::middleware('admin')->group(function () {
     Route::post('/drivers', [DriverController::class, 'store'])->middleware('perm:drivers.manage');
     Route::put('/drivers/{driver}', [DriverController::class, 'update'])->middleware('perm:drivers.manage');
     Route::delete('/drivers/{driver}', [DriverController::class, 'destroy'])->middleware('perm:drivers.manage');
+
+    // Omnichannel: unified inbox + customer notifications
+    Route::prefix('omni')->group(function () {
+        Route::get('/summary', [OmniController::class, 'summary'])->middleware('perm:omni.view');
+        Route::get('/conversations', [OmniController::class, 'index'])->middleware('perm:omni.view');
+        Route::post('/conversations', [OmniController::class, 'start'])->middleware('perm:omni.reply');
+        Route::get('/conversations/{conversation}', [OmniController::class, 'show'])->middleware('perm:omni.view');
+        Route::put('/conversations/{conversation}', [OmniController::class, 'update'])->middleware('perm:omni.reply');
+        Route::post('/conversations/{conversation}/messages', [OmniController::class, 'reply'])->middleware('perm:omni.reply');
+        Route::post('/conversations/{conversation}/link', [OmniController::class, 'sendLink'])->middleware('perm:omni.reply');
+        Route::post('/conversations/{conversation}/customer', [OmniController::class, 'createCustomer'])->middleware('perm:omni.reply');
+        Route::get('/agents', [OmniController::class, 'agents'])->middleware('perm:omni.view');
+        Route::get('/customers', [OmniController::class, 'customers'])->middleware('perm:omni.reply');
+        Route::get('/notifications', [OmniController::class, 'notifications'])->middleware('perm:omni.view');
+        Route::get('/settings', [OmniController::class, 'settings'])->middleware('perm:omni.view');
+        Route::put('/settings', [OmniController::class, 'updateSettings'])->middleware('perm:omni.manage');
+        Route::post('/simulate', [OmniController::class, 'simulate'])->middleware('perm:omni.manage');
+    });
 
     // CMS
     Route::middleware('perm:cms.manage')->prefix('cms')->group(function () {

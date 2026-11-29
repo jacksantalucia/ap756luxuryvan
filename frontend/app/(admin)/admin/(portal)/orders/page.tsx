@@ -133,7 +133,7 @@ function Orders() {
                         <div className="xs">{o.price_status === 'confirmed' ? <span className="good">ยืนยันแล้ว</span> : <span style={{ color: 'var(--warn)' }}>ราคาประเมิน</span>}</div>
                       </td>
                       <td className="num">
-                        {baht(o.paid_amount)}
+                        <span className={o.paid_amount > 0 ? "money" : "mut"}>{baht(o.paid_amount)}</span>
                         {o.outstanding > 0 && o.paid_amount > 0 && <div className="xs mut">ค้าง {baht(o.outstanding)}</div>}
                       </td>
                       <td><Badge tone={statusTone(o.status)} dot>{o.status_label}</Badge></td>

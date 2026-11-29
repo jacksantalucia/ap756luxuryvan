@@ -17,6 +17,9 @@ class Booking extends Model
     public const STATUS_CANCELLED = 'cancelled';
     public const STATUS_EXPIRED = 'expired';
 
+    /** Adjustment line created when staff type the net price directly. */
+    public const PRICE_OVERRIDE_LABEL = 'ปรับราคาสุทธิโดยแอดมิน';
+
     protected $guarded = ['id'];
 
     protected function casts(): array
@@ -48,6 +51,18 @@ class Booking extends Model
                 $booking->code = $code;
             }
         });
+
+        // Omnichannel customer notifications. A failed notification must never block the booking itself.
+        $notify = function (Booking $booking, bool $created) {
+            try {
+                // Own (nested) transaction = savepoint, so a DB error here does not abort the caller's transaction.
+                \Illuminate\Support\Facades\DB::transaction(fn () => app(\App\Services\Omnichannel::class)->onBookingSaved($booking, $created));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        };
+        static::created(fn (Booking $b) => $notify($b, true));
+        static::updated(fn (Booking $b) => $notify($b, false));
     }
 
     public function vehicle(): BelongsTo

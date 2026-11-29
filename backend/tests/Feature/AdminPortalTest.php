@@ -145,6 +145,27 @@ class AdminPortalTest extends TestCase
         $this->as($token)->postJson("/api/admin/orders/{$b->code}/review", ['adjustments' => [['label' => 'ลด', 'amount' => -1000]]])->assertStatus(422);
     }
 
+    public function test_staff_can_type_the_net_price_directly(): void
+    {
+        $token = $this->login($this->staff('sales'));
+        $b = $this->booking();
+        $override = Booking::PRICE_OVERRIDE_LABEL;
+
+        $this->as($token)->postJson("/api/admin/orders/{$b->code}/review", ['adjustments' => [['label' => 'ค่ารอ', 'amount' => 500]], 'final_price' => 5000])
+            ->assertOk()->assertJsonPath('order.total', 5000);
+        $this->assertSame([['label' => 'ค่ารอ', 'amount' => 500], ['label' => $override, 'amount' => 400]], $b->fresh()->price_adjustments);
+
+        // Editing again replaces the override line instead of stacking another one.
+        $this->as($token)->postJson("/api/admin/orders/{$b->code}/review", ['adjustments' => $b->fresh()->price_adjustments, 'final_price' => 3900])
+            ->assertOk()->assertJsonPath('order.total', 3900);
+        $this->assertSame([['label' => 'ค่ารอ', 'amount' => 500], ['label' => $override, 'amount' => -700]], $b->fresh()->price_adjustments);
+
+        // Same as the computed total → no override line.
+        $this->as($token)->postJson("/api/admin/orders/{$b->code}/review", ['adjustments' => [['label' => 'ค่ารอ', 'amount' => 500]], 'final_price' => 4600])
+            ->assertOk()->assertJsonPath('order.total', 4600);
+        $this->assertCount(1, $b->fresh()->price_adjustments);
+    }
+
     public function test_dispatch_detects_overlapping_trips(): void
     {
         $token = $this->login($this->staff('dispatcher'));

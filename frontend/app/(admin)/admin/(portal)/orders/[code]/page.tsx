@@ -10,7 +10,7 @@ import { ADMIN_API } from '@/lib/admin/paths';
 import type { OrderDetail } from '@/lib/admin/types';
 import AssignDriver from '@/components/admin/AssignDriver';
 import { useAuth } from '@/components/admin/auth';
-import { IChevL, IExternal, IPhone, IPin, IPlus, ITrash, IWheel } from '@/components/admin/icons';
+import { IChevL, IEdit, IExternal, IPhone, IPin, IPlus, ITrash, IWheel, IX } from '@/components/admin/icons';
 import { Badge, ErrorBox, Field, Guard, Loading, Modal, useAction, useLoad } from '@/components/admin/ui';
 
 type Detail = { order: OrderDetail; history: { at: string; user: string | null; action: string; description: string }[] };
@@ -110,7 +110,7 @@ function OrderView({ code }: { code: string }) {
             <div className="card-b">
               <div className="grid3" style={{ marginBottom: 12 }}>
                 <div><div className="xs mut">ราคาสุทธิ</div><b className="num">{baht(o.total)}</b></div>
-                <div><div className="xs mut">ชำระแล้ว</div><b className="num good">{baht(o.paid_amount)}</b></div>
+                <div><div className="xs mut">ชำระแล้ว</div><b className="num money">{baht(o.paid_amount)}</b></div>
                 <div><div className="xs mut">คงค้าง</div><b className={`num ${o.outstanding ? 'red' : ''}`}>{baht(o.outstanding)}</b></div>
               </div>
               {o.payments.length ? (
@@ -174,24 +174,37 @@ function OrderView({ code }: { code: string }) {
 function PriceReview({ order: o, canEdit, onSaved }: { order: OrderDetail; canEdit: boolean; onSaved: (d: Detail) => void }) {
   const [adj, setAdj] = useState(o.price_adjustments);
   const [note, setNote] = useState(o.admin_note ?? '');
+  // Net price typed directly by staff (null = computed from the lines).
+  const [override, setOverride] = useState<string | null>(null);
   const { busy, run } = useAction();
   useEffect(() => {
     setAdj(o.price_adjustments);
     setNote(o.admin_note ?? '');
+    setOverride(null);
   }, [o]);
 
-  const final = Math.max(0, o.estimated_price + adj.reduce((s, a) => s + (Number(a.amount) || 0), 0));
+  const OVERRIDE_LABEL = 'ปรับราคาสุทธิโดยแอดมิน';
+  const lines = override !== null ? adj.filter((a) => a.label !== OVERRIDE_LABEL) : adj;
+  const computed = Math.max(0, o.estimated_price + lines.reduce((s, a) => s + (Number(a.amount) || 0), 0));
+  const overrideNum = override !== null && override.trim() !== '' ? Math.round(Number(override)) : null;
+  const overrideOk = override === null || (overrideNum !== null && Number.isFinite(overrideNum) && overrideNum >= 0);
+  const final = overrideNum !== null && overrideOk ? overrideNum : computed;
+  const diff = final - computed;
   const presets = [
     { label: 'ค่ารอเพิ่ม 1 ชม.', amount: 500 },
     { label: 'แวะจุดรับ/ส่งเพิ่ม', amount: 300 },
     { label: 'ค่าทางด่วน/ที่จอด', amount: 150 },
     { label: 'ส่วนลดลูกค้าประจำ', amount: -300 },
   ];
-  const valid = adj.every((a) => a.label.trim() && Number.isFinite(Number(a.amount)));
+  const valid = lines.every((a) => a.label.trim() && Number.isFinite(Number(a.amount))) && overrideOk && final >= o.paid_amount;
 
   const save = () =>
     run(async () => {
-      const d = await api.post<Detail>(`/orders/${o.code}/review`, { adjustments: adj.map((a) => ({ label: a.label.trim(), amount: Math.round(Number(a.amount)) })), admin_note: note || null });
+      const d = await api.post<Detail>(`/orders/${o.code}/review`, {
+        adjustments: lines.map((a) => ({ label: a.label.trim(), amount: Math.round(Number(a.amount)) })),
+        admin_note: note || null,
+        ...(overrideNum !== null ? { final_price: overrideNum } : {}),
+      });
       onSaved(d);
     }, 'ยืนยันราคาเรียบร้อย').catch(() => {});
 
@@ -212,7 +225,7 @@ function PriceReview({ order: o, canEdit, onSaved }: { order: OrderDetail; canEd
         <div className="row between" style={{ marginBottom: 6 }}>
           <span className="xs mut">รายการปรับราคา (บวก = เพิ่ม, ลบ = ส่วนลด)</span>
         </div>
-        {adj.map((a, i) => (
+        {adj.map((a, i) => override !== null && a.label === OVERRIDE_LABEL ? null : (
           <div className="row" key={i} style={{ marginBottom: 8 }}>
             <input className="inp grow" value={a.label} disabled={!canEdit} placeholder="รายการ" aria-label="ชื่อรายการ" onChange={(e) => setAdj(adj.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
             <input className="inp num" style={{ width: 110, textAlign: 'right' }} type="number" step={10} value={a.amount} disabled={!canEdit} aria-label="จำนวนเงิน" onChange={(e) => setAdj(adj.map((x, j) => (j === i ? { ...x, amount: e.target.value === '' ? 0 : Number(e.target.value) } : x)))} />
@@ -227,7 +240,45 @@ function PriceReview({ order: o, canEdit, onSaved }: { order: OrderDetail; canEd
             ))}
           </div>
         )}
-        <div className="price-total"><span>ราคาสุทธิ</span><span className="num red">{baht(final)}</span></div>
+        <div className="price-total">
+          <span>ราคาสุทธิ</span>
+          {override === null ? (
+            <span className="row" style={{ gap: 8 }}>
+              <span className="num money">{baht(final)}</span>
+              {canEdit && (
+                <button className="btn sm ghost" onClick={() => setOverride(String(computed))} title="พิมพ์ราคาสุทธิเอง">
+                  <IEdit size={14} /> แก้ราคา
+                </button>
+              )}
+            </span>
+          ) : (
+            <span className="row" style={{ gap: 6 }}>
+              <span className="sm mut" style={{ fontWeight: 400 }}>฿</span>
+              <input
+                className={`inp num ${overrideOk ? '' : 'err'}`}
+                style={{ width: 140, textAlign: 'right', fontSize: 18, fontWeight: 600, height: 40 }}
+                type="number"
+                min={0}
+                step={10}
+                value={override}
+                autoFocus
+                aria-label="ราคาสุทธิใหม่"
+                onChange={(e) => setOverride(e.target.value)}
+                onKeyDown={(e) => e.key === 'Escape' && setOverride(null)}
+              />
+              <button className="ibtn" onClick={() => setOverride(null)} aria-label="ยกเลิกการแก้ราคา" title="ใช้ราคาตามรายการ"><IX size={15} /></button>
+            </span>
+          )}
+        </div>
+        {override !== null && (
+          <div className={`xs ${final < o.paid_amount ? 'red' : 'mut'}`} style={{ marginTop: 4 }}>
+            {final < o.paid_amount
+              ? `ต่ำกว่ายอดที่ลูกค้าชำระแล้ว ${baht(o.paid_amount)}`
+              : diff === 0
+                ? 'เท่ากับราคาตามรายการ'
+                : `ส่วนต่าง ${diff > 0 ? '+' : ''}${baht(diff)} จะบันทึกเป็นรายการ “${OVERRIDE_LABEL}”`}
+          </div>
+        )}
         <div className="xs mut" style={{ marginTop: 2 }}>มัดจำ 30% ≈ {baht(Math.ceil((final * 0.3) / 10) * 10)} · ลูกค้าจะเห็นราคานี้ในหน้าสถานะการจองทันที</div>
 
         <Field label="บันทึกภายใน (ลูกค้าไม่เห็น)" className="" >
@@ -291,7 +342,7 @@ function StatusModal({ order: o, status, onClose, onDone }: { order: OrderDetail
     }, `${text.title}เรียบร้อย`).catch(() => {});
 
   return (
-    <Modal title={text.title} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>กลับ</button><button className={status === 'cancelled' ? 'btn' : 'btn'} disabled={busy || (status === 'cancelled' && !reason.trim())} onClick={save}>{busy ? <span className="spinner" /> : text.ok}</button></>}>
+    <Modal title={text.title} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>กลับ</button><button className={status === 'cancelled' ? 'btn bad' : 'btn'} disabled={busy || (status === 'cancelled' && !reason.trim())} onClick={save}>{busy ? <span className="spinner" /> : text.ok}</button></>}>
       <div className="stack">
         <p>{text.body}</p>
         {status === 'cancelled' && (

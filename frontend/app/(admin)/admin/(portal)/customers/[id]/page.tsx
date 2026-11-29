@@ -57,7 +57,7 @@ function CustomerView({ id }: { id: string }) {
       <div className="tiles">
         <div className="card tile"><span className="lbl">จำนวนการจอง</span><span className="val">{c.bookings_count}</span></div>
         <div className="card tile"><span className="lbl">ยอดใช้บริการ</span><span className="val">{baht(c.total_value)}</span></div>
-        <div className="card tile"><span className="lbl">ชำระแล้ว</span><span className="val">{baht(c.total_paid)}</span></div>
+        <div className="card tile"><span className="lbl">ชำระแล้ว</span><span className="val money">{baht(c.total_paid)}</span></div>
         <div className="card tile"><span className="lbl">เดินทางล่าสุด</span><span className="val" style={{ fontSize: 18 }}>{fmtDate(c.last_trip_at)}</span></div>
       </div>
 

@@ -71,7 +71,30 @@ class DashboardController extends Controller
         $review = Booking::with('vehicle:id,brand,model,slug', 'customer:id,tier')->whereIn('status', Booking::ACTIVE_STATUSES)->where('price_status', 'estimated')
             ->orderBy('pickup_at')->limit(6)->get();
 
-        $seesOrders = $user->can('orders.view') || $user->can('dispatch.view');
+        // Service mix this month (airport / business / private).
+        $byService = Booking::where('created_at', '>=', $monthStart)->whereNotIn('status', [Booking::STATUS_EXPIRED, Booking::STATUS_CANCELLED])
+            ->selectRaw('service_type, count(*) n, sum(coalesce(final_price, estimated_price)) v')->groupBy('service_type')->orderByDesc('n')->get()
+            ->map(fn ($r) => ['service' => $r->service_type, 'bookings' => (int) $r->n, 'value' => $money ? (int) $r->v : null]);
+
+        // Last 6 months: money in vs approved expenses, and bookings.
+        $monthly = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $from = $monthStart->copy()->subMonthsNoOverflow($i);
+            $to = $i === 0 ? $now->copy() : $from->copy()->endOfMonth();
+            $monthly[] = [
+                'month' => $from->format('Y-m'),
+                'bookings' => Booking::whereBetween('created_at', [$from, $to])->whereNotIn('status', [Booking::STATUS_EXPIRED])->count(),
+                'revenue' => $money ? $paid($from, $to) : null,
+                'expenses' => $money ? (int) Expense::where('status', 'approved')->whereBetween('spent_on', [$from->toDateString(), $to->toDateString()])->sum('amount') : null,
+            ];
+        }
+
+        // Pickups by hour of day over the last 90 days (when the fleet is busiest).
+        $byHour = Booking::where('pickup_at', '>=', $now->copy()->subDays(90))->whereNotIn('status', [Booking::STATUS_EXPIRED, Booking::STATUS_CANCELLED])
+            ->selectRaw('extract(hour from pickup_at at time zone ?)::int h, count(*) n', [$tz])->groupBy('h')->pluck('n', 'h');
+        $hours = collect(range(0, 23))->map(fn ($h) => ['hour' => $h, 'bookings' => (int) ($byHour[$h] ?? 0)]);
+
+        $seesOrders =$user->can('orders.view') || $user->can('dispatch.view');
 
         return response()->json([
             'show_money' => $money,
@@ -80,6 +103,9 @@ class DashboardController extends Controller
             'series' => $series,
             'by_vehicle' => $byVehicle,
             'by_status' => $byStatus,
+            'by_service' => $byService,
+            'monthly' => $monthly,
+            'by_hour' => $hours,
             'upcoming' => $seesOrders ? $upcoming->map->toAdminArray() : [],
             'review_queue' => $seesOrders ? $review->map->toAdminArray() : [],
         ]);

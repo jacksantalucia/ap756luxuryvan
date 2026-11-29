@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/admin/api';
 import { AuthProvider, useAuth } from './auth';
-import { ICal, ICms, IDash, IGrid, IHistory, IKey, ILogout, IMenu, IMoney, IOrders, IServer, IUsers, IWheel, IShield, IExternal } from './icons';
+import { ICal, ICms, IDash, IGrid, IHistory, IKey, ILogout, IMenu, IMoney, IOrders, IServer, IUsers, IWheel, IShield, IExternal, IChat, ISliders } from './icons';
 import { Loading, ToastProvider } from './ui';
 
 interface NavItem {
@@ -15,7 +15,7 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   perm: string[];
-  badge?: 'review';
+  badge?: 'review' | 'unread';
 }
 
 const NAV: { title: string; items: NavItem[] }[] = [
@@ -31,6 +31,13 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: ap('/drivers'), label: 'คนขับรถ', icon: <IWheel />, perm: ['drivers.view'] },
       { href: ap('/customers'), label: 'ลูกค้า', icon: <IUsers />, perm: ['customers.view'] },
       { href: ap('/approvals'), label: 'อนุมัติ OT / ค่าใช้จ่าย', icon: <IHistory />, perm: ['drivers.manage', 'finance.manage'] },
+    ],
+  },
+  {
+    title: 'Omnichannel',
+    items: [
+      { href: ap('/inbox'), label: 'กล่องข้อความรวม', icon: <IChat />, perm: ['omni.view'], badge: 'unread' },
+      { href: ap('/omnichannel'), label: 'แจ้งเตือน / ช่องทาง', icon: <ISliders />, perm: ['omni.view'] },
     ],
   },
   {
@@ -57,6 +64,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/customers\/.+/, 'ข้อมูลลูกค้า'],
   [/^\/customers/, 'ลูกค้า'],
   [/^\/dispatch/, 'Smart Dispatch'],
+  [/^\/inbox/, 'กล่องข้อความรวม'],
+  [/^\/omnichannel/, 'Omnichannel'],
   [/^\/approvals/, 'อนุมัติ OT / ค่าใช้จ่าย'],
   [/^\/drivers/, 'คนขับรถ'],
   [/^\/finance/, 'การเงิน / บัญชี'],
@@ -95,6 +104,20 @@ function Frame({ children }: { children: ReactNode }) {
     api.get<{ counts: { review: number } }>('/orders?per_page=1').then((r) => setReviewCount(r.counts.review)).catch(() => {});
   }, [session, can, path]);
 
+  // Unread chats badge: refreshed on navigation and every 30 s.
+  const [unread, setUnread] = useState<number | null>(null);
+  useEffect(() => {
+    if (!session || !can('omni.view')) return;
+    const load = () => api.get<{ unread: number }>('/omni/summary').then((r) => setUnread(r.unread)).catch(() => {});
+    load();
+    const t = setInterval(() => document.visibilityState === 'visible' && load(), 30000);
+    window.addEventListener('omni:refresh', load);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('omni:refresh', load);
+    };
+  }, [session, can, path]);
+
   if (!session) return <Loading label="กำลังตรวจสอบสิทธิ์…" />;
 
   const isOn = (href: string) => (href === ap() ? path === ap() : path === href || path.startsWith(href + '/')) && !(href === ap('/it') && path !== ap('/it'));
@@ -124,6 +147,7 @@ function Frame({ children }: { children: ReactNode }) {
                     {i.icon}
                     <span>{i.label}</span>
                     {i.badge === 'review' && reviewCount ? <span className="count" title="รอยืนยันราคา">{reviewCount}</span> : null}
+                    {i.badge === 'unread' && unread ? <span className="count" title="ข้อความยังไม่ได้อ่าน">{unread}</span> : null}
                   </Link>
                 ))}
               </div>

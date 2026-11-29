@@ -5,7 +5,7 @@ import { api, exportUrl, qs } from '@/lib/admin/api';
 import { addDays, baht, fmtDate, ymd } from '@/lib/admin/format';
 import type { Expense, Paged } from '@/lib/admin/types';
 import { useAuth } from '@/components/admin/auth';
-import { BarList, ColumnChart } from '@/components/admin/Charts';
+import { BarList, ColumnChart, Donut, LineChart } from '@/components/admin/Charts';
 import { IDownload, IEdit, IInfo, IPlus } from '@/components/admin/icons';
 import { Badge, Empty, ErrorBox, Field, fieldErrors, Guard, Loading, Modal, PageHeader, Pager, useAction, useConfirm, useLoad } from '@/components/admin/ui';
 
@@ -97,7 +97,7 @@ function Finance() {
       ) : (
         <div style={{ opacity: loading ? 0.6 : 1 }}>
           <div className="tiles">
-            <div className="card tile hero">
+            <div className="card tile hero money-in">
               <span className="lbl">รายรับ (รวม VAT)</span>
               <span className="val">{baht(s.revenue)}</span>
               <span className="sub">{s.payments_count} รายการ · มัดจำ {baht(s.deposits_received)}</span>
@@ -109,7 +109,7 @@ function Finance() {
             </div>
             <div className="card tile">
               <span className="lbl">กำไรขั้นต้น (ก่อน VAT)</span>
-              <span className={`val ${s.gross_profit < 0 ? 'red' : ''}`}>{baht(s.gross_profit, 0)}</span>
+              <span className={`val ${s.gross_profit < 0 ? 'red' : 'money'}`}>{baht(s.gross_profit, 0)}</span>
               <span className="sub">รายรับสุทธิ {baht(s.revenue_net)}</span>
             </div>
             <div className="card tile">
@@ -136,8 +136,8 @@ function Finance() {
                   data={data.series.points as unknown as Record<string, number | string>[]}
                   labelKey="key"
                   series={[
-                    { key: 'revenue', label: 'รายรับ', color: 'var(--series-1)' },
-                    { key: 'expenses', label: 'ค่าใช้จ่าย', color: 'var(--series-2)' },
+                    { key: 'revenue', label: 'รายรับ', color: 'var(--rev)' },
+                    { key: 'expenses', label: 'ค่าใช้จ่าย', color: 'var(--exp)' },
                   ]}
                   formatLabel={(k) => (k.length === 7 ? new Date(k + '-15T12:00:00+07:00').toLocaleDateString('th-TH', { month: 'short', year: '2-digit' }) : fmtDate(k + 'T12:00:00+07:00', { year: undefined }))}
                   formatTip={(k) => (k.length === 7 ? new Date(k + '-15T12:00:00+07:00').toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) : fmtDate(k + 'T12:00:00+07:00', { weekday: 'short' }))}
@@ -147,14 +147,39 @@ function Finance() {
             <section className="card">
               <div className="card-h"><h2>ค่าใช้จ่ายตามหมวด</h2></div>
               <div className="card-b">
-                {s.by_category.length ? <BarList rows={s.by_category.map((c) => ({ label: c.label, value: c.amount }))} format={(n) => baht(n)} /> : <Empty>ไม่มีค่าใช้จ่าย</Empty>}
-                {s.by_method.length > 0 && (
-                  <>
-                    <div className="divider" />
-                    <div className="xs mut" style={{ marginBottom: 8 }}>รายรับตามช่องทาง</div>
-                    <BarList rows={s.by_method.map((c) => ({ label: c.label, value: c.amount }))} format={(n) => baht(n)} />
-                  </>
-                )}
+                {s.by_category.length ? <BarList tone="cost" rows={s.by_category.map((c) => ({ label: c.label, value: c.amount }))} format={(n) => baht(n)} /> : <Empty>ไม่มีค่าใช้จ่าย</Empty>}
+              </div>
+            </section>
+          </div>
+
+          <div className="grid-dash">
+            <section className="card">
+              <div className="card-h">
+                <h2>กำไร (รายรับ − ค่าใช้จ่าย)<span className="sub">{data.series.granularity === 'day' ? 'รายวัน' : 'รายเดือน'} · ต่ำกว่าเส้น 0 คือขาดทุน</span></h2>
+              </div>
+              <div className="card-b">
+                <LineChart
+                  title="กำไรในช่วงเวลา"
+                  data={data.series.points.map((p) => ({ key: p.key, profit: p.revenue - p.expenses }))}
+                  labelKey="key"
+                  height={200}
+                  series={[{ key: 'profit', label: 'กำไร', color: 'var(--rev)' }]}
+                  formatLabel={(k) => (k.length === 7 ? new Date(k + '-15T12:00:00+07:00').toLocaleDateString('th-TH', { month: 'short', year: '2-digit' }) : fmtDate(k + 'T12:00:00+07:00', { year: undefined }))}
+                  formatTip={(k) => (k.length === 7 ? new Date(k + '-15T12:00:00+07:00').toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }) : fmtDate(k + 'T12:00:00+07:00', { weekday: 'short' }))}
+                />
+              </div>
+            </section>
+            <section className="card">
+              <div className="card-h"><h2>รายรับตามช่องทางชำระ</h2></div>
+              <div className="card-b">
+                {s.by_method.length ? (
+                  <Donut
+                    title="รายรับตามช่องทางชำระเงิน"
+                    centerLabel="รายรับรวม"
+                    format={(n) => (n >= 10000 ? `฿${(n / 1000).toFixed(1)}K` : baht(n))}
+                    rows={s.by_method.map((c, i) => ({ key: c.label, label: c.label, value: c.amount, color: ['#e11d48', '#3d7bc4', '#e3a237', '#8b5cf6'][i] ?? '#8a8a93' }))}
+                  />
+                ) : <Empty>ไม่มีรายรับในช่วงนี้</Empty>}
               </div>
             </section>
           </div>
@@ -173,10 +198,10 @@ function Finance() {
                     <thead><tr><th>วันที่รับเงิน</th><th>เลขที่จอง</th><th>ลูกค้า</th><th>ประเภท</th><th>ช่องทาง</th><th className="num">ก่อน VAT</th><th className="num">VAT</th><th className="num">ยอดรับ</th></tr></thead>
                     <tbody>
                       {data.revenue.map((r, i) => (
-                        <tr key={i}><td className="sm nowrap">{r.date}</td><td className="b red">{r.code}</td><td className="sm">{r.customer}</td><td className="sm">{r.type}</td><td className="sm">{r.method}</td><td className="num">{baht(r.net, 2)}</td><td className="num">{baht(r.vat, 2)}</td><td className="num b">{baht(r.amount)}</td></tr>
+                        <tr key={i}><td className="sm nowrap">{r.date}</td><td className="b red">{r.code}</td><td className="sm">{r.customer}</td><td className="sm">{r.type}</td><td className="sm">{r.method}</td><td className="num">{baht(r.net, 2)}</td><td className="num">{baht(r.vat, 2)}</td><td className="num b money">{baht(r.amount)}</td></tr>
                       ))}
                     </tbody>
-                    {data.revenue.length > 0 && <tfoot><tr><td colSpan={5}>รวม {data.revenue.length} รายการ</td><td className="num">{baht(s.revenue_net, 2)}</td><td className="num">{baht(s.output_vat, 2)}</td><td className="num">{baht(s.revenue)}</td></tr></tfoot>}
+                    {data.revenue.length > 0 && <tfoot><tr><td colSpan={5}>รวม {data.revenue.length} รายการ</td><td className="num">{baht(s.revenue_net, 2)}</td><td className="num">{baht(s.output_vat, 2)}</td><td className="num money">{baht(s.revenue)}</td></tr></tfoot>}
                   </table>
                   {!data.revenue.length && <Empty>ไม่มีรายรับในช่วงนี้</Empty>}
                 </div>
@@ -214,7 +239,7 @@ function Finance() {
                     <thead><tr><th>เลขที่จอง</th><th>ลูกค้า</th><th>วันเดินทาง</th><th>สถานะ</th><th className="num">ราคางาน</th><th className="num">รับแล้ว</th><th className="num">คงค้าง</th></tr></thead>
                     <tbody>
                       {data.deposits.map((d) => (
-                        <tr key={d.code}><td className="b red">{d.code}</td><td className="sm">{d.customer}</td><td className="sm nowrap">{d.pickup_at}</td><td><Badge>{d.status}</Badge></td><td className="num">{baht(d.total)}</td><td className="num b">{baht(d.paid)}</td><td className="num">{baht(d.outstanding)}</td></tr>
+                        <tr key={d.code}><td className="b red">{d.code}</td><td className="sm">{d.customer}</td><td className="sm nowrap">{d.pickup_at}</td><td><Badge>{d.status}</Badge></td><td className="num">{baht(d.total)}</td><td className="num b money">{baht(d.paid)}</td><td className="num">{baht(d.outstanding)}</td></tr>
                       ))}
                     </tbody>
                     {data.deposits.length > 0 && <tfoot><tr><td colSpan={4}>รวม {data.deposits.length} งาน</td><td className="num">{baht(data.deposits.reduce((a, d) => a + d.total, 0))}</td><td className="num">{baht(s.deposits_held)}</td><td className="num">{baht(data.deposits.reduce((a, d) => a + d.outstanding, 0))}</td></tr></tfoot>}
