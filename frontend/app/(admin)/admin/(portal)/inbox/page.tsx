@@ -7,7 +7,7 @@ import { ap } from '@/lib/admin/paths';
 import { baht, fmtDate, fmtDateTime, fmtTime, relTime, TIER } from '@/lib/admin/format';
 import { CHANNEL_LABEL, CONV_STATUS, DELIVERY, type Channel, type ChannelInfo, type Conversation, type ConvBooking, type ConvStatus, type OmniMsg } from '@/lib/admin/omni';
 import { useAuth } from '@/components/admin/auth';
-import { IArrowL, IBell, IChat, IInfo, IPhone, IPlus, ISearch, ISend, IX } from '@/components/admin/icons';
+import { IArrowL, IBell, IBot, IChat, IInfo, IPhone, IPlus, ISearch, ISend, IX } from '@/components/admin/icons';
 import { Badge, ErrorBox, Field, fieldErrors, Guard, Loading, Modal, useAction, useDebounced, useToast } from '@/components/admin/ui';
 
 type ListRes = {
@@ -16,7 +16,7 @@ type ListRes = {
   counts: { open: number; pending: number; closed: number; mine: number; unread: number; by_channel: Record<string, number> };
   channels: ChannelInfo[];
 };
-type ThreadRes = { conversation: Conversation; messages: OmniMsg[]; bookings: ConvBooking[]; live: boolean };
+type ThreadRes = { conversation: Conversation; messages: OmniMsg[]; bookings: ConvBooking[]; live: boolean; ai_active: boolean };
 type QuickReply = { label: string; text: string };
 
 const initials = (s: string) => s.replace(/^(คุณ|นาย|นาง|นางสาว)\s*/, '').trim().slice(0, 2).toUpperCase() || '?';
@@ -283,6 +283,17 @@ function Thread({ id, onBack, onChanged, onInfo, showInfo }: { id: number; onBac
     }
   };
 
+  const setBot = async (on: boolean) => {
+    try {
+      const r = await api.put<ThreadRes>(`/omni/conversations/${id}`, { bot_enabled: on });
+      setData(r);
+      onChanged();
+      toast(on ? 'เปิดบอทตอบอัตโนมัติในแชทนี้แล้ว' : 'ปิดบอทในแชทนี้แล้ว');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ', true);
+    }
+  };
+
   const sendLink = async (type: 'booking_form' | 'payment', code?: string) => {
     setMenu(null);
     try {
@@ -322,6 +333,16 @@ function Thread({ id, onBack, onChanged, onInfo, showInfo }: { id: number; onBac
               {c.customer && c.customer.name !== c.display_name && <span>· {c.display_name}</span>}
             </div>
           </div>
+          {canReply && data.ai_active && !isPhone && (
+            <button
+              className={`bot-switch ${c.bot_enabled ? 'on' : ''}`}
+              onClick={() => setBot(!c.bot_enabled)}
+              aria-pressed={c.bot_enabled}
+              title={c.bot_enabled ? 'บอทกำลังตอบแชทนี้ กดเพื่อปิด' : 'บอทหยุดตอบแชทนี้ กดเพื่อเปิด'}
+            >
+              <IBot size={14} /> <span className="hide-sm">บอท</span> {c.bot_enabled ? 'เปิด' : 'ปิด'}
+            </button>
+          )}
           {canReply && <StatusSelect c={c} onSaved={(r) => { setData(r); onChanged(); }} />}
           <button className="ibtn ib-info-btn" onClick={onInfo} aria-label="ข้อมูลลูกค้า" aria-expanded={showInfo}><IInfo size={16} /></button>
         </header>
@@ -329,6 +350,13 @@ function Thread({ id, onBack, onChanged, onInfo, showInfo }: { id: number; onBac
           <div className="ib-banner" role="note">
             <IInfo size={14} />
             <span>ยังไม่ได้เชื่อมต่อ {c.channel_label} จริง: ข้อความที่ส่งจากที่นี่จะถูกบันทึกไว้ในระบบ แต่ยังไม่ถึงลูกค้า</span>
+          </div>
+        )}
+        {data.ai_active && !isPhone && !c.bot_enabled && c.bot_paused_reason && (
+          <div className="ib-banner bot" role="status">
+            <IBot size={14} />
+            <span className="grow">บอทหยุดตอบแชทนี้: {c.bot_paused_reason}</span>
+            {canReply && <button className="btn sm ghost" onClick={() => setBot(true)}>ให้บอทตอบต่อ</button>}
           </div>
         )}
         <div className="ib-msgs" ref={scroller}>
@@ -340,7 +368,8 @@ function Thread({ id, onBack, onChanged, onInfo, showInfo }: { id: number; onBac
             return (
               <div key={m.id} style={{ display: 'contents' }}>
                 {showDay && <div className="ib-day">{day}</div>}
-                <div className={`bub ${m.direction} ${m.kind === 'text' ? '' : m.kind}`}>
+                <div className={`bub ${m.direction} ${m.kind === 'text' ? '' : m.kind} ${m.sender === 'bot' ? 'bot' : ''}`}>
+                  {m.sender === 'bot' && <span className="ai-tag"><IBot size={11} /> AI</span>}
                   {m.kind === 'notification' && (
                     <span className="xs row" style={{ gap: 4, color: 'var(--info)' }}><IBell size={12} /> แจ้งเตือนอัตโนมัติ · {m.event_label}{m.booking_code ? ` · ${m.booking_code}` : ''}</span>
                   )}

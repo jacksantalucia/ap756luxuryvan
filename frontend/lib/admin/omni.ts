@@ -15,12 +15,15 @@ export interface Conversation {
   customer: { id: number; name: string; phone: string; tier: string } | null;
   booking_code: string | null;
   assignee: { id: number; name: string } | null;
+  bot_enabled: boolean;
+  bot_paused_reason: string | null;
 }
 
 export interface OmniMsg {
   id: number;
   direction: 'in' | 'out';
   kind: 'text' | 'notification' | 'note';
+  sender: 'customer' | 'staff' | 'bot' | 'system';
   body: string;
   event: string | null;
   event_label: string | null;
@@ -67,3 +70,39 @@ export const DELIVERY: Record<OmniMsg['delivery'], string> = {
   failed: 'ส่งไม่สำเร็จ',
   logged: 'บันทึกภายใน',
 };
+
+export type TicketType = 'new_order' | 'handoff';
+export type TicketStatus = 'open' | 'in_progress' | 'done';
+
+export interface Ticket {
+  id: number;
+  type: TicketType;
+  type_label: string;
+  status: TicketStatus;
+  status_label: string;
+  title: string;
+  detail: string | null;
+  booking: {
+    code: string;
+    status: string;
+    status_label: string;
+    price_status: string;
+    total: number;
+    paid_amount: number;
+    pickup_at: string | null;
+    customer_name: string;
+  } | null;
+  conversation: { id: number; display_name: string; channel: Channel; channel_label: string } | null;
+  assignee: { id: number; name: string } | null;
+  created_at: string;
+  closed_at: string | null;
+}
+
+export interface AiSettings {
+  enabled: boolean;
+  bot_name: string;
+  knowledge: string;
+  configured: boolean;
+  model: string;
+  active: boolean;
+}

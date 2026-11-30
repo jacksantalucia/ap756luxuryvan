@@ -77,6 +77,13 @@ class Setting extends Model
                 ['label' => 'ขอบคุณ', 'text' => 'ขอบคุณที่ใช้บริการ AP756 Luxury Van ค่ะ'],
             ],
         ],
+        // AI chatbot in the Omnichannel inbox (needs ANTHROPIC_API_KEY in .env to run).
+        'omni_ai' => [
+            'enabled' => true,
+            'bot_name' => 'น้องเอพี',
+            // Extra facts the bot may use (policies, FAQ). Plain text, one fact per line.
+            'knowledge' => "บริการ: รับส่งสนามบิน (สุวรรณภูมิ ดอนเมือง อู่ตะเภา), งานธุรกิจ, ทริปส่วนตัว เหมาชั่วโมงหรือรายวัน\nราคารวมคนขับ น้ำมัน แล้ว ค่าทางด่วนและที่จอดรถตามจริง\nจองล่วงหน้าอย่างน้อย 2 ชั่วโมง ชำระมัดจำ 30% หรือเต็มจำนวนผ่านบัตรหรือ QR PromptPay\nทีมงานจะยืนยันราคาสุทธิอีกครั้งหลังชำระเงิน",
+        ],
         'company' => [
             'legal_name' => 'AP756 Luxury Van',
             'tax_id' => null,

@@ -28,7 +28,8 @@ return [
         ['key' => 'omni', 'label' => 'Omnichannel', 'permissions' => [
             'omni.view' => 'ดูกล่องข้อความรวม',
             'omni.reply' => 'ตอบแชท มอบหมาย ผูกลูกค้า/การจอง',
-            'omni.manage' => 'ตั้งค่าช่องทางและข้อความแจ้งเตือน',
+            'omni.manage' => 'ตั้งค่าช่องทาง ข้อความแจ้งเตือน และ AI Chatbot',
+            'omni.tickets' => 'ดูและจัดการ Ticket จากแชท (ออเดอร์ใหม่ / ส่งต่อจากบอท)',
         ]],
         ['key' => 'cms', 'label' => 'เนื้อหาเว็บไซต์', 'permissions' => [
             'cms.manage' => 'จัดการรถ ราคา เนื้อหา ข้อมูลติดต่อ',
@@ -56,15 +57,15 @@ return [
             'dashboard.view', 'orders.view', 'orders.review', 'orders.manage', 'customers.view', 'customers.manage',
             'dispatch.view', 'dispatch.assign', 'drivers.view', 'drivers.manage', 'cms.manage',
             'finance.view', 'finance.manage', 'finance.export', 'audit.view',
-            'omni.view', 'omni.reply', 'omni.manage',
+            'omni.view', 'omni.reply', 'omni.manage', 'omni.tickets',
         ]],
         'sales' => ['name' => 'ฝ่ายขาย/รับจอง', 'description' => 'ตรวจราคาและดูแลลูกค้า', 'permissions' => [
             'dashboard.view', 'orders.view', 'orders.review', 'orders.manage', 'customers.view', 'customers.manage', 'dispatch.view',
-            'omni.view', 'omni.reply',
+            'omni.view', 'omni.reply', 'omni.tickets',
         ]],
         'dispatcher' => ['name' => 'ฝ่ายจัดคิวรถ', 'description' => 'จัดคิวและมอบหมายคนขับ', 'permissions' => [
             'dashboard.view', 'orders.view', 'customers.view', 'dispatch.view', 'dispatch.assign', 'drivers.view', 'drivers.manage',
-            'omni.view', 'omni.reply',
+            'omni.view', 'omni.reply', 'omni.tickets',
         ]],
         'accountant' => ['name' => 'ฝ่ายบัญชี', 'description' => 'รายงานการเงิน ภาษี ค่าใช้จ่าย', 'permissions' => [
             'dashboard.view', 'orders.view', 'customers.view', 'finance.view', 'finance.manage', 'finance.export',

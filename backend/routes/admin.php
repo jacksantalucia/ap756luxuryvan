@@ -80,6 +80,10 @@ Route::middleware('admin')->group(function () {
         Route::get('/settings', [OmniController::class, 'settings'])->middleware('perm:omni.view');
         Route::put('/settings', [OmniController::class, 'updateSettings'])->middleware('perm:omni.manage');
         Route::post('/simulate', [OmniController::class, 'simulate'])->middleware('perm:omni.manage');
+        Route::get('/ai-settings', [OmniController::class, 'aiSettings'])->middleware('perm:omni.view');
+        Route::put('/ai-settings', [OmniController::class, 'updateAiSettings'])->middleware('perm:omni.manage');
+        Route::get('/tickets', [OmniController::class, 'tickets'])->middleware('perm:omni.tickets');
+        Route::put('/tickets/{ticket}', [OmniController::class, 'updateTicket'])->middleware('perm:omni.tickets');
     });
 
     // CMS

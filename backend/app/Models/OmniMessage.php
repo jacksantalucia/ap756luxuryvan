@@ -49,6 +49,7 @@ class OmniMessage extends Model
             'id' => $this->id,
             'direction' => $this->direction,
             'kind' => $this->kind,
+            'sender' => $this->sender ?? ($this->direction === 'in' ? 'customer' : ($this->user_id ? 'staff' : 'system')),
             'body' => $this->body,
             'event' => $this->event,
             'event_label' => $this->event ? (self::EVENT_LABELS[$this->event] ?? $this->event) : null,

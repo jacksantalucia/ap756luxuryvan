@@ -9,7 +9,10 @@ use App\Models\Conversation;
 use App\Models\Customer;
 use App\Models\OmniMessage;
 use App\Models\Setting;
+use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Ai\AiAgent;
+use App\Services\Ai\ChatResponder;
 use App\Services\Omnichannel;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -37,6 +40,7 @@ class OmniController extends Controller
         return response()->json([
             'unread' => (int) Conversation::where('status', '!=', 'closed')->sum('unread'),
             'open' => Conversation::where('status', 'open')->count(),
+            'tickets' => Ticket::where('status', '!=', 'done')->count(),
         ]);
     }
 
@@ -112,6 +116,7 @@ class OmniController extends Controller
                 'driver' => $b->driver?->name,
             ]),
             'live' => $this->omni->isLive($conversation->channel),
+            'ai_active' => app(AiAgent::class)->isActive(),
         ]);
     }
 
@@ -168,7 +173,11 @@ class OmniController extends Controller
             'customer_id' => ['sometimes', 'nullable', 'integer', 'exists:customers,id'],
             'booking_code' => ['sometimes', 'nullable', 'string', 'exists:bookings,code'],
             'display_name' => ['sometimes', 'string', 'max:120'],
+            'bot_enabled' => ['sometimes', 'boolean'],
         ]);
+        if (array_key_exists('bot_enabled', $data)) {
+            $data['bot_paused_reason'] = $data['bot_enabled'] ? null : 'เจ้าหน้าที่ปิดบอทในแชทนี้';
+        }
         if (array_key_exists('booking_code', $data)) {
             $b = $data['booking_code'] ? Booking::where('code', $data['booking_code'])->first() : null;
             $data['booking_id'] = $b?->id;
@@ -311,6 +320,77 @@ class OmniController extends Controller
     }
 
     /** Test tool while channels are not connected: pretend a customer sent a message. */
+    /** AI chatbot settings + whether it can run (API key present). */
+    public function aiSettings()
+    {
+        return response()->json($this->aiPayload());
+    }
+
+    public function updateAiSettings(Request $request)
+    {
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'bot_name' => ['required', 'string', 'max:40'],
+            'knowledge' => ['nullable', 'string', 'max:4000'],
+        ]);
+        Setting::put('omni_ai', ['enabled' => $data['enabled'], 'bot_name' => trim($data['bot_name']), 'knowledge' => trim((string) ($data['knowledge'] ?? ''))], $request->user()->id);
+        ActivityLog::record('omni.ai_settings_updated', null, ($data['enabled'] ? 'เปิด' : 'ปิด').' AI Chatbot และแก้ไขการตั้งค่า');
+
+        return response()->json($this->aiPayload());
+    }
+
+    private function aiPayload(): array
+    {
+        $s = AiAgent::settings();
+
+        return [
+            'enabled' => (bool) ($s['enabled'] ?? false),
+            'bot_name' => $s['bot_name'] ?? '',
+            'knowledge' => $s['knowledge'] ?? '',
+            'configured' => app(ChatResponder::class)->isAvailable(),
+            'model' => config('services.anthropic.model'),
+            'active' => app(AiAgent::class)->isActive(),
+        ];
+    }
+
+    public function tickets(Request $request)
+    {
+        $status = $request->query('status', 'active');
+        $q = Ticket::with('booking', 'conversation', 'assignee:id,name')->latest('id');
+        match ($status) {
+            'active' => $q->where('status', '!=', 'done'),
+            'all' => null,
+            default => $q->where('status', $status),
+        };
+        if ($type = $request->query('type')) {
+            $q->where('type', $type);
+        }
+        $rows = $q->limit(200)->get();
+
+        return response()->json([
+            'tickets' => $rows->map->toAdminArray()->values(),
+            'counts' => Ticket::selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+        ]);
+    }
+
+    public function updateTicket(Request $request, Ticket $ticket)
+    {
+        $data = $request->validate([
+            'status' => ['sometimes', Rule::in(Ticket::STATUSES)],
+            'assigned_to' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
+        ]);
+        if (($data['status'] ?? null) === 'in_progress' && ! $ticket->assigned_to && ! array_key_exists('assigned_to', $data)) {
+            $data['assigned_to'] = $request->user()->id; // "รับงาน"
+        }
+        if (isset($data['status'])) {
+            $data['closed_at'] = $data['status'] === 'done' ? now() : null;
+        }
+        $ticket->update($data);
+        ActivityLog::record('omni.ticket_updated', $ticket, "อัปเดต Ticket #{$ticket->id} ({$ticket->title})", array_keys($data));
+
+        return response()->json(['ticket' => $ticket->fresh(['booking', 'conversation', 'assignee:id,name'])->toAdminArray()]);
+    }
+
     public function simulate(Request $request)
     {
         $data = $request->validate([

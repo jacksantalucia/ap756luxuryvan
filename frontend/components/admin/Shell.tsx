@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/admin/api';
 import { AuthProvider, useAuth } from './auth';
-import { ICal, ICms, IDash, IGrid, IHistory, IKey, ILogout, IMenu, IMoney, IOrders, IServer, IUsers, IWheel, IShield, IExternal, IChat, ISliders } from './icons';
+import { ICal, ICms, IDash, IGrid, IHistory, IKey, ILogout, IMenu, IMoney, IOrders, IServer, IUsers, IWheel, IShield, IExternal, IChat, ISliders, ITicket } from './icons';
 import { Loading, ToastProvider } from './ui';
 
 interface NavItem {
@@ -15,7 +15,7 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   perm: string[];
-  badge?: 'review' | 'unread';
+  badge?: 'review' | 'unread' | 'tickets';
 }
 
 const NAV: { title: string; items: NavItem[] }[] = [
@@ -37,6 +37,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
     title: 'Omnichannel',
     items: [
       { href: ap('/inbox'), label: 'กล่องข้อความรวม', icon: <IChat />, perm: ['omni.view'], badge: 'unread' },
+      { href: ap('/tickets'), label: 'Ticket จากแชท', icon: <ITicket />, perm: ['omni.tickets'], badge: 'tickets' },
       { href: ap('/omnichannel'), label: 'แจ้งเตือน / ช่องทาง', icon: <ISliders />, perm: ['omni.view'] },
     ],
   },
@@ -66,6 +67,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/dispatch/, 'Smart Dispatch'],
   [/^\/inbox/, 'กล่องข้อความรวม'],
   [/^\/omnichannel/, 'Omnichannel'],
+  [/^\/tickets/, 'Ticket จากแชท'],
   [/^\/approvals/, 'อนุมัติ OT / ค่าใช้จ่าย'],
   [/^\/drivers/, 'คนขับรถ'],
   [/^\/finance/, 'การเงิน / บัญชี'],
@@ -106,9 +108,10 @@ function Frame({ children }: { children: ReactNode }) {
 
   // Unread chats badge: refreshed on navigation and every 30 s.
   const [unread, setUnread] = useState<number | null>(null);
+  const [tickets, setTickets] = useState<number | null>(null);
   useEffect(() => {
     if (!session || !can('omni.view')) return;
-    const load = () => api.get<{ unread: number }>('/omni/summary').then((r) => setUnread(r.unread)).catch(() => {});
+    const load = () => api.get<{ unread: number; tickets: number }>('/omni/summary').then((r) => { setUnread(r.unread); setTickets(r.tickets); }).catch(() => {});
     load();
     const t = setInterval(() => document.visibilityState === 'visible' && load(), 30000);
     window.addEventListener('omni:refresh', load);
@@ -148,6 +151,7 @@ function Frame({ children }: { children: ReactNode }) {
                     <span>{i.label}</span>
                     {i.badge === 'review' && reviewCount ? <span className="count" title="รอยืนยันราคา">{reviewCount}</span> : null}
                     {i.badge === 'unread' && unread ? <span className="count" title="ข้อความยังไม่ได้อ่าน">{unread}</span> : null}
+                    {i.badge === 'tickets' && tickets ? <span className="count" title="Ticket ที่ยังไม่เสร็จ">{tickets}</span> : null}
                   </Link>
                 ))}
               </div>

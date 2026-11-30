@@ -16,6 +16,7 @@
         <!-- Separate database: feature tests wipe it on every run. -->
         <env name="DB_DATABASE" value="ap756_test" force="true"/>
         <env name="ADMIN_SEED_PASSWORD" value="" force="true"/>
+        <env name="ANTHROPIC_API_KEY" value="" force="true"/>
         <env name="ADMIN_API_PREFIX" value="admin" force="true"/>
         <env name="APP_KEY" value="base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10="/>
         <env name="CACHE_STORE" value="array"/>

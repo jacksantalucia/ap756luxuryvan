@@ -5,9 +5,9 @@ import { useEffect, useState } from 'react';
 import { api, qs } from '@/lib/admin/api';
 import { ap } from '@/lib/admin/paths';
 import { fmtDateTime } from '@/lib/admin/format';
-import { CHANNEL_LABEL, DELIVERY, type Channel, type ChannelInfo, type OmniMsg } from '@/lib/admin/omni';
+import { CHANNEL_LABEL, DELIVERY, type AiSettings, type Channel, type ChannelInfo, type OmniMsg } from '@/lib/admin/omni';
 import { useAuth } from '@/components/admin/auth';
-import { IBell, IPlus, ITrash } from '@/components/admin/icons';
+import { IBell, IBot, IPlus, ITrash } from '@/components/admin/icons';
 import { Badge, Empty, ErrorBox, Field, fieldErrors, Guard, Loading, PageHeader, Pager, useAction, useLoad, useToast } from '@/components/admin/ui';
 
 type NotifyRow = { key: string; label: string; enabled: boolean; template: string };
@@ -16,6 +16,7 @@ type SettingsRes = { channels: ChannelInfo[]; notify: NotifyRow[]; quick_replies
 type LogRow = OmniMsg & { conversation_id: number; channel: Channel | null; channel_label: string | null; to: string | null };
 
 const TABS = [
+  { key: 'ai', label: 'AI Chatbot' },
   { key: 'notify', label: 'ข้อความแจ้งเตือนลูกค้า' },
   { key: 'log', label: 'ประวัติการแจ้งเตือน' },
   { key: 'quick', label: 'ข้อความตอบกลับด่วน' },
@@ -33,7 +34,7 @@ const preview = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => SAMPLE[k] ?? m)
 
 export default function OmnichannelPage() {
   const { can } = useAuth();
-  const [tab, setTab] = useState<TabKey>('notify');
+  const [tab, setTab] = useState<TabKey>('ai');
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab') as TabKey | null;
     if (t && TABS.some((x) => x.key === t)) setTab(t);
@@ -44,7 +45,7 @@ export default function OmnichannelPage() {
     <Guard perm="omni.view">
       <PageHeader
         title="Omnichannel"
-        sub="แจ้งเตือนลูกค้าอัตโนมัติตามสถานะการจอง และตั้งค่าช่องทางแชท · ตอนนี้ทุกช่องทางยังเป็นโหมดจำลอง (ยังไม่เชื่อม LINE OA / Facebook / WhatsApp จริง)"
+        sub="AI Chatbot ตอบลูกค้า แจ้งเตือนอัตโนมัติตามสถานะการจอง และตั้งค่าช่องทางแชท · ตอนนี้ทุกช่องทางยังเป็นโหมดจำลอง (ยังไม่เชื่อม LINE OA / Facebook / WhatsApp จริง)"
         actions={<Link href={ap('/inbox')} className="btn ghost">เปิดกล่องข้อความรวม</Link>}
       />
       <div className="card">
@@ -53,6 +54,7 @@ export default function OmnichannelPage() {
             <button key={t.key} role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? 'on' : ''}`} onClick={() => setTab(t.key)}>{t.label}</button>
           ))}
         </div>
+        {tab === 'ai' && <AiTab onTry={() => setTab('simulate')} />}
         {tab === 'notify' && <NotifyTab />}
         {tab === 'log' && <LogTab />}
         {tab === 'quick' && <QuickTab />}
@@ -248,6 +250,7 @@ function SimulateTab() {
     <div className="card-b stack" style={{ maxWidth: 720 }}>
       <p className="sm ink2">
         ใช้ทดสอบระหว่างที่ยังไม่ได้เชื่อมช่องทางจริง: สร้างข้อความเหมือนลูกค้าทักเข้ามา ถ้าใส่เบอร์ที่ตรงกับลูกค้าเดิม ระบบจะผูกแชทกับลูกค้าให้อัตโนมัติ
+        · ถ้า AI Chatbot เปิดอยู่ บอทจะตอบข้อความนี้ทันที กด "เปิดแชทนี้" เพื่อดูคำตอบ (ใช้ชื่อเดิมเพื่อคุยต่อในแชทเดิม)
       </p>
       <div className="grid3">
         <Field label="ช่องทาง">
@@ -263,6 +266,87 @@ function SimulateTab() {
         {lastId && <Link href={ap(`/inbox?c=${lastId}`)} className="btn ghost">เปิดแชทนี้</Link>}
         <button className="btn" disabled={busy || !f.name.trim() || !f.text.trim()} onClick={submit}>{busy ? <span className="spinner" /> : 'ส่งข้อความเข้า'}</button>
       </div>
+    </div>
+  );
+}
+
+function AiTab({ onTry }: { onTry: () => void }) {
+  const { can } = useAuth();
+  const { data, error, loading, reload, setData } = useLoad((sig) => api.get<AiSettings>('/omni/ai-settings', sig), []);
+  const [f, setF] = useState<{ enabled: boolean; bot_name: string; knowledge: string } | null>(null);
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const { busy, run } = useAction();
+  useEffect(() => { if (data) setF({ enabled: data.enabled, bot_name: data.bot_name, knowledge: data.knowledge }); }, [data]);
+  if (error) return <div className="card-b"><ErrorBox message={error} onRetry={reload} /></div>;
+  if (loading || !data || !f) return <Loading />;
+  const edit = can('omni.manage');
+  const save = () =>
+    run(async () => {
+      try {
+        setData(await api.put<AiSettings>('/omni/ai-settings', f));
+        setErrs({});
+      } catch (e) {
+        setErrs(fieldErrors(e));
+        throw e;
+      }
+    }, 'บันทึกการตั้งค่า AI Chatbot แล้ว').catch(() => {});
+
+  return (
+    <div className="card-b stack" style={{ maxWidth: 860 }}>
+      <div className="ai-status">
+        <span className="tk-ico"><IBot size={20} /></span>
+        <div className="grow">
+          <b>{data.active ? 'บอทกำลังทำงาน' : !data.configured ? 'ยังไม่ได้ตั้งค่า API key' : 'บอทปิดอยู่'}</b>
+          <div className="xs mut">
+            {data.configured
+              ? `ใช้โมเดล ${data.model} ผ่าน Claude API`
+              : 'ทีม IT ต้องใส่ ANTHROPIC_API_KEY ในไฟล์ .env ของเซิร์ฟเวอร์ก่อน บอทจึงจะตอบได้ ระหว่างนี้กล่องข้อความและแจ้งเตือนทำงานตามปกติ'}
+          </div>
+        </div>
+        <Badge tone={data.active ? 'good' : data.configured ? '' : 'warn'} dot>{data.active ? 'ทำงาน' : data.configured ? 'ปิด' : 'ยังไม่พร้อม'}</Badge>
+      </div>
+
+      <div className="ai-rules">
+        <div>
+          <b className="sm">บอทตอบเองได้</b>
+          <ul className="sm ink2">
+            <li>คำถามทั่วไป รุ่นรถ บริการ</li>
+            <li>ราคาประเมิน (คำนวณจากระบบเท่านั้น)</li>
+            <li>สร้างการจองรอชำระเงิน และส่งลิงก์ชำระเงิน</li>
+            <li>ส่งลิงก์จองบนเว็บ และเช็กสถานะการจองของลูกค้าคนนั้น</li>
+          </ul>
+        </div>
+        <div>
+          <b className="sm">ส่งต่อเจ้าหน้าที่ + เปิด Ticket</b>
+          <ul className="sm ink2">
+            <li>ลูกค้าไม่พอใจหรือร้องเรียน</li>
+            <li>ขอส่วนลด ต่อรองราคา</li>
+            <li>ขอยกเลิก เลื่อน หรือคืนเงิน</li>
+            <li>เรื่องที่บอทไม่แน่ใจ หรือระบบ AI ขัดข้อง</li>
+          </ul>
+        </div>
+      </div>
+      <p className="xs mut">
+        เมื่อเจ้าหน้าที่ตอบแชทเอง บอทจะหยุดตอบในแชทนั้นจนกว่าจะกดเปิดอีกครั้งในกล่องข้อความ · เมื่อลูกค้าชำระเงินการจองที่บอทสร้าง ระบบเปิด Ticket "ออเดอร์ใหม่จากแชท" ให้ทีมงานยืนยันราคาและจัดคนขับ
+        · ข้อความลูกค้าถูกส่งไปประมวลผลที่ Anthropic ควรระบุในนโยบายความเป็นส่วนตัว (PDPA)
+      </p>
+
+      <label className="row sm" style={{ gap: 8, cursor: edit ? 'pointer' : 'default' }}>
+        <input type="checkbox" checked={f.enabled} disabled={!edit} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />
+        เปิดให้บอทตอบแชทลูกค้าอัตโนมัติ (ทุกช่องทาง ยกเว้นบันทึกการโทร)
+      </label>
+      <Field label="ชื่อบอท" error={errs.bot_name}>
+        <input className="inp" value={f.bot_name} disabled={!edit} maxLength={40} onChange={(e) => setF({ ...f, bot_name: e.target.value })} style={{ maxWidth: 320 }} />
+      </Field>
+      <Field label="ข้อมูลที่บอทใช้ตอบ (นโยบาย คำถามที่พบบ่อย)" hint="บรรทัดละ 1 ข้อ ราคาและส่วนลดไม่ต้องใส่ บอทคำนวณราคาจากระบบเสมอ" error={errs.knowledge}>
+        <textarea className="inp" rows={6} value={f.knowledge} disabled={!edit} maxLength={4000} onChange={(e) => setF({ ...f, knowledge: e.target.value })} />
+      </Field>
+      {edit && (
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn ghost" onClick={onTry}>ทดลองแชทกับบอท</button>
+          <button className="btn" disabled={busy || !f.bot_name.trim()} onClick={save}>{busy ? <span className="spinner" /> : 'บันทึก'}</button>
+        </div>
+      )}
     </div>
   );
 }

@@ -26,7 +26,7 @@ class Conversation extends Model
 
     protected function casts(): array
     {
-        return ['last_message_at' => 'datetime'];
+        return ['last_message_at' => 'datetime', 'bot_enabled' => 'boolean'];
     }
 
     public function messages(): HasMany
@@ -60,6 +60,8 @@ class Conversation extends Model
             'phone' => $this->phone,
             'status' => $this->status,
             'unread' => $this->unread,
+            'bot_enabled' => (bool) $this->bot_enabled,
+            'bot_paused_reason' => $this->bot_paused_reason,
             'last_message_at' => $this->last_message_at?->toIso8601String(),
             'last_preview' => $this->last_preview,
             'customer' => $this->relationLoaded('customer') && $this->customer

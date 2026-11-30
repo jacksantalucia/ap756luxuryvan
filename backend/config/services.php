@@ -16,4 +16,11 @@ return [
         'deposit_percent' => (int) env('BOOKING_DEPOSIT_PERCENT', 30),
     ],
 
+    // AI chatbot for the Omnichannel inbox. Without a key the bot stays off.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('OMNI_AI_MODEL', 'claude-opus-5-5'),
+        'effort' => env('OMNI_AI_EFFORT', 'low'),
+    ],
+
 ];

@@ -7,6 +7,8 @@ use App\Models\Conversation;
 use App\Models\Customer;
 use App\Models\OmniMessage;
 use App\Models\Setting;
+use App\Jobs\AiReplyJob;
+use App\Services\Ai\AiAgent;
 use App\Services\Omni\ChannelGateway;
 use App\Services\Omni\SimulatedGateway;
 use Illuminate\Support\Facades\DB;
@@ -65,7 +67,7 @@ class Omnichannel
     {
         $phone = self::digits($phone);
 
-        return DB::transaction(function () use ($channel, $externalId, $name, $text, $phone) {
+        $m = DB::transaction(function () use ($channel, $externalId, $name, $text, $phone) {
             $c = Conversation::where('channel', $channel)->where('external_id', $externalId)->lockForUpdate()->first();
             if (! $c) {
                 $customer = $this->matchCustomer($channel, $externalId, $phone);
@@ -82,7 +84,7 @@ class Omnichannel
                 $c->customer_id ??= $this->matchCustomer($channel, $externalId, $phone)?->id;
             }
 
-            $m = $c->messages()->create(['direction' => 'in', 'kind' => 'text', 'body' => $text, 'delivery' => 'received']);
+            $m = $c->messages()->create(['direction' => 'in', 'kind' => 'text', 'sender' => 'customer', 'body' => $text, 'delivery' => 'received']);
             $c->fill([
                 'unread' => $c->unread + 1,
                 'last_message_at' => now(),
@@ -92,6 +94,32 @@ class Omnichannel
 
             return $m;
         });
+
+        // The AI bot answers after the message is stored (inline with the sync queue).
+        $c = Conversation::find($m->conversation_id);
+        if ($c && app(AiAgent::class)->shouldAnswer($c)) {
+            AiReplyJob::dispatch($c->id);
+        }
+
+        return $m;
+    }
+
+    /** A message from the AI bot (sent through the channel like a staff reply). */
+    public function botReply(Conversation $c, string $text, ?int $bookingId = null): OmniMessage
+    {
+        $result = $this->gateway($c->channel)->send($c, $text);
+        $m = $c->messages()->create([
+            'direction' => 'out',
+            'kind' => 'text',
+            'sender' => 'bot',
+            'body' => $text,
+            'booking_id' => $bookingId,
+            'delivery' => $result['delivery'],
+            'error' => $result['error'] ?? null,
+        ]);
+        $c->update(['last_message_at' => now(), 'last_preview' => Str::limit('🤖 '.$text, 190)]);
+
+        return $m;
     }
 
     /** Staff message (or a call note on phone conversations). */
@@ -103,6 +131,7 @@ class Omnichannel
         $m = $c->messages()->create([
             'direction' => 'out',
             'kind' => $isNote ? 'note' : $kind,
+            'sender' => $userId ? 'staff' : 'system',
             'body' => $text,
             'user_id' => $userId,
             'delivery' => $result['delivery'],
@@ -110,6 +139,10 @@ class Omnichannel
         ]);
         if (! $isNote || $c->channel === 'phone') {
             $c->update(['last_message_at' => now(), 'last_preview' => Str::limit(($isNote ? '📝 ' : 'คุณ: ').$text, 190)]);
+        }
+        // A person took over: the bot stays quiet in this chat until staff turn it back on.
+        if ($userId && ! $isNote && $c->bot_enabled) {
+            $c->update(['bot_enabled' => false, 'bot_paused_reason' => 'เจ้าหน้าที่ตอบแชทเอง']);
         }
 
         return $m;
@@ -122,7 +155,9 @@ class Omnichannel
         $on = fn (string $ch) => ($channels[$ch]['enabled'] ?? true) && $ch !== 'phone';
 
         // Threads of this booking or customer, the one the customer last wrote in first.
-        $c = Conversation::where(fn ($w) => $w->where('booking_id', $b->id)->when($b->customer_id, fn ($w) => $w->orWhere('customer_id', $b->customer_id)))
+        $c = Conversation::where(fn ($w) => $w->where('booking_id', $b->id)
+            ->when($b->conversation_id, fn ($w) => $w->orWhere('id', $b->conversation_id))
+            ->when($b->customer_id, fn ($w) => $w->orWhere('customer_id', $b->customer_id)))
             ->addSelect(['last_inbound_at' => OmniMessage::selectRaw('max(created_at)')->whereColumn('conversation_id', 'conversations.id')->where('direction', 'in')])
             ->orderByRaw('last_inbound_at desc nulls last')->orderByRaw('last_message_at desc nulls last')
             ->get()->first(fn ($c) => $on($c->channel));
@@ -155,6 +190,7 @@ class Omnichannel
         $m = $c->messages()->create([
             'direction' => 'out',
             'kind' => 'notification',
+            'sender' => 'system',
             'body' => $text,
             'booking_id' => $b->id,
             'event' => $event,
