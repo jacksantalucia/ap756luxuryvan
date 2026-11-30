@@ -34,7 +34,8 @@ class BookingResource extends JsonResource
             'price_confirmed' => $this->price_status === 'confirmed',
             'price_breakdown' => [
                 ...($this->price_breakdown ?? []),
-                ...collect($this->price_adjustments ?? [])->map(fn ($a) => ['label' => $a['label'], 'amount' => $a['amount']])->all(),
+                // The back-office wording for a typed net price is internal; customers see a neutral label.
+                ...collect($this->price_adjustments ?? [])->map(fn ($a) => ['label' => $a['label'] === \App\Models\Booking::PRICE_OVERRIDE_LABEL ? 'ปรับราคาตามที่ทีมงานยืนยัน' : $a['label'], 'amount' => $a['amount']])->all(),
             ],
             'paid_amount' => $this->paid_amount,
             'outstanding' => $this->outstandingAmount(),

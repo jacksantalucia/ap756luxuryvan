@@ -153,7 +153,12 @@ class DriverPortalTest extends TestCase
         foreach (['started', 'arrived'] as $s) {
             $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => $s, 'lat' => 13.74, 'lng' => 100.53])->assertOk();
         }
+        // Pick-up needs the odometer and the customer's signature.
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'picked_up'])->assertStatus(422)->assertJsonPath('message', 'กรุณาใส่เลขไมล์ปัจจุบัน');
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'picked_up', 'odometer' => 48215])->assertStatus(422)->assertJsonPath('message', 'กรุณาให้ลูกค้าเซ็นรับก่อนยืนยันรับผู้โดยสาร');
+        $api()->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'signature', 'file' => UploadedFile::fake()->image('sig.png', 400, 160)], ['Accept' => 'application/json'])->assertCreated();
         $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'picked_up', 'odometer' => 48215])->assertOk();
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off'])->assertStatus(422); // odometer required
         $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off', 'odometer' => 48100])->assertStatus(422); // lower than start
         $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off', 'odometer' => 48362])->assertOk();
         $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'closed'])->assertOk()->assertJsonPath('trip_status', 'closed');

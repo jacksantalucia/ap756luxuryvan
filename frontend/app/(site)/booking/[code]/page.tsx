@@ -92,7 +92,7 @@ function BookingStatus({ code }: { code: string }) {
         <ul className="lines">
           {b.price_breakdown.map((l) => <li key={l.label}><span>{l.label}</span><span>{baht(l.amount)}</span></li>)}
         </ul>
-        <div className="row total"><b>ราคาประมาณการ</b><b className="big">{baht(b.estimated_price)}</b></div>
+        <div className="row total"><b>{b.price_confirmed ? 'ราคาสุทธิ (ยืนยันแล้ว)' : 'ราคาประมาณการ'}</b><b className="big">{baht(b.estimated_price)}</b></div>
         <div className="row"><span className="mut small">ชำระแล้ว</span><span className="ok">{baht(b.paid_amount)}</span></div>
         <div className="row"><span className="mut small">คงเหลือ</span><span>{baht(b.outstanding)}</span></div>
         {b.outstanding > 0 && !['cancelled', 'expired'].includes(b.status) && !waiting && (

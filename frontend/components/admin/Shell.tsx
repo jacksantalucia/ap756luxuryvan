@@ -103,7 +103,11 @@ function Frame({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!session || !can('orders.view')) return;
-    api.get<{ counts: { review: number } }>('/orders?per_page=1').then((r) => setReviewCount(r.counts.review)).catch(() => {});
+    // Pages fire "orders:refresh" after changing an order, so the badge is not stale until the next navigation.
+    const load = () => api.get<{ counts: { review: number } }>('/orders?per_page=1').then((r) => setReviewCount(r.counts.review)).catch(() => {});
+    load();
+    window.addEventListener('orders:refresh', load);
+    return () => window.removeEventListener('orders:refresh', load);
   }, [session, can, path]);
 
   // Unread chats badge: refreshed on navigation and every 30 s.

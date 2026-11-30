@@ -35,7 +35,9 @@ export default function PaymentPage({ params }: { params: { code: string } }) {
   }
   if (!booking) return <div className="container page-pad mut">กำลังโหลด…</div>;
 
-  const settled = booking.outstanding <= 0 || ['paid', 'cancelled', 'expired', 'completed'].includes(booking.status);
+  // A completed trip may still have a balance; only cancelled/expired bookings are closed for payment.
+  const closed = ['cancelled', 'expired'].includes(booking.status);
+  const settled = closed || booking.outstanding <= 0;
   const canDeposit = booking.paid_amount === 0;
   const amount = plan === 'deposit' && canDeposit ? Math.min(booking.deposit, booking.outstanding) : booking.outstanding;
   const when = new Date(booking.pickup_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
@@ -72,8 +74,8 @@ export default function PaymentPage({ params }: { params: { code: string } }) {
 
         {settled ? (
           <div className="card pad center-col">
-            <span className="okbadge"><IconCheck size={28} /></span>
-            <b>การจองนี้ชำระเงินครบแล้ว</b>
+            {!closed && <span className="okbadge"><IconCheck size={28} /></span>}
+            <b>{closed ? (booking.status === 'expired' ? 'การจองนี้หมดเวลาชำระเงินแล้ว' : 'การจองนี้ถูกยกเลิกแล้ว') : 'การจองนี้ชำระเงินครบแล้ว'}</b>
             <Link href={`/booking/${booking.code}`} className="btn">ดูสถานะการจอง</Link>
           </div>
         ) : (

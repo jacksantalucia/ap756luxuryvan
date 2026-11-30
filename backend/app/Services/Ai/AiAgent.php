@@ -51,15 +51,25 @@ class AiAgent
             return;
         }
         try {
-            $c->refresh();
-            if (! $this->shouldAnswer($c)) {
-                return;
+            // A message that arrives while the bot is answering finds the lock taken and is skipped by its
+            // own job, so after each answer check for newer customer messages and answer those too.
+            $answered = null;
+            for ($pass = 0; $pass < 3; $pass++) {
+                $c->refresh();
+                if (! $this->shouldAnswer($c)) {
+                    return;
+                }
+                $lastInbound = (int) $c->messages()->where('direction', 'in')->max('id');
+                $messages = $this->history($c, $answered);
+                if ($messages === [] || end($messages)['role'] !== 'user') {
+                    return; // nothing new from the customer
+                }
+                $this->loop($c, $messages);
+                if ((int) $c->messages()->where('direction', 'in')->max('id') === $lastInbound) {
+                    return;
+                }
+                $answered = $lastInbound;
             }
-            $messages = $this->history($c);
-            if ($messages === [] || end($messages)['role'] !== 'user') {
-                return; // nothing new from the customer
-            }
-            $this->loop($c, $messages);
         } finally {
             $lock->release();
         }
@@ -129,9 +139,14 @@ class AiAgent
     }
 
     /** omni_messages → alternating user/assistant turns, starting with the customer. */
-    public function history(Conversation $c): array
+    public function history(Conversation $c, ?int $answeredUpTo = null): array
     {
         $rows = $c->messages()->where('kind', '!=', 'note')->latest('id')->limit(self::HISTORY)->get()->reverse();
+        if ($answeredUpTo !== null) {
+            // Customer messages that arrived while the bot was answering go after that answer.
+            [$late, $rest] = $rows->partition(fn (OmniMessage $m) => $m->direction === 'in' && $m->id > $answeredUpTo);
+            $rows = $rest->concat($late);
+        }
         $turns = [];
         foreach ($rows as $m) {
             /** @var OmniMessage $m */

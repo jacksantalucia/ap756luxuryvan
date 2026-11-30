@@ -21,7 +21,9 @@ class PaymentController extends Controller
             'plan' => ['required', 'in:deposit,full'],
         ]);
 
-        if (in_array($booking->status, [Booking::STATUS_PAID, Booking::STATUS_CANCELLED, Booking::STATUS_EXPIRED, Booking::STATUS_COMPLETED], true)) {
+        // A completed trip can still have a balance (e.g. deposit paid, rest due after the trip):
+        // the outstanding check below decides; only cancelled/expired bookings are closed for payment.
+        if (in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_EXPIRED], true)) {
             return response()->json(['message' => 'การจองนี้ไม่สามารถชำระเงินได้แล้ว'], 409);
         }
 

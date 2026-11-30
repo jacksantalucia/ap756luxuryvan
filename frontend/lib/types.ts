@@ -67,6 +67,8 @@ export interface Booking {
   passengers: number;
   distance_km: number | null;
   estimated_price: number;
+  /** Staff reviewed the price: estimated_price is then the net price. */
+  price_confirmed: boolean;
   price_breakdown: { label: string; amount: number }[];
   paid_amount: number;
   outstanding: number;

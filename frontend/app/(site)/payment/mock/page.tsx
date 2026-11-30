@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { baht } from '@/lib/pricing';
 
@@ -24,7 +24,9 @@ function MockCheckout() {
     return Array.from({ length: 21 * 21 }, () => ((seed = (seed * 9301 + 49297) % 233280) / 233280) > 0.52);
   }, [paymentId]);
 
-  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  // Read the origin after mount so server and first client render match (no hydration warning).
+  const [origin, setOrigin] = useState('');
+  useEffect(() => setOrigin(window.location.origin), []);
   const safeReturn = (origin && ret.startsWith(origin + '/')) || (ret.startsWith('/') && !ret.startsWith('//')) ? ret : '/';
 
   const complete = async () => {

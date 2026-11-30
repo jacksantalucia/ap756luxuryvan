@@ -217,7 +217,7 @@ export default function BookingForm() {
             <span className="lbl">รูปแบบการเช่า</span>
             <div className="seg3">
               {RENTALS.map((r) => (
-                <button key={r.key} type="button" className={rental === r.key ? 'on' : ''} onClick={() => setRental(r.key)}>
+                <button key={r.key} type="button" className={rental === r.key ? 'on' : ''} aria-pressed={rental === r.key} onClick={() => setRental(r.key)}>
                   <b>{r.label}</b>
                   <small>{r.hint}</small>
                 </button>

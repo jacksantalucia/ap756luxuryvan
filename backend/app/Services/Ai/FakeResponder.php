@@ -17,6 +17,9 @@ class FakeResponder implements ChatResponder
 
     public bool $available = true;
 
+    /** Runs before each scripted turn is returned (tests use it to simulate a message arriving mid-answer). */
+    public ?\Closure $beforeTurn = null;
+
     public function isAvailable(): bool
     {
         return $this->available;
@@ -49,6 +52,9 @@ class FakeResponder implements ChatResponder
     public function respond(string $system, array $tools, array $messages): AiTurn
     {
         $this->calls[] = $messages;
+        if ($this->beforeTurn) {
+            ($this->beforeTurn)(count($this->calls));
+        }
 
         return array_shift($this->turns) ?? new AiTurn('end_turn', '', [], []);
     }

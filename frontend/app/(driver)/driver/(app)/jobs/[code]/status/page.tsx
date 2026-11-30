@@ -84,6 +84,15 @@ export default function StatusPage({ params }: { params: { code: string } }) {
 
   const confirm = async () => {
     if (!nextKey) return;
+    // Same rules as the server: odometer at pick-up and drop-off, customer signature at pick-up.
+    if (needsOdo && !odo.replace(/\D/g, '')) {
+      toast('กรุณาใส่เลขไมล์ปัจจุบัน', true);
+      return;
+    }
+    if (nextKey === 'picked_up' && !signature && !(signed && sig.current && !sig.current.isEmpty())) {
+      toast('กรุณาให้ลูกค้าเซ็นรับก่อนยืนยันรับผู้โดยสาร', true);
+      return;
+    }
     setBusy(true);
     try {
       // A drawn signature is saved together with the step.

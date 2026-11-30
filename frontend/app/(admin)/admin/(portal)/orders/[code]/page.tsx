@@ -26,6 +26,11 @@ export default function OrderPage({ params }: { params: { code: string } }) {
 function OrderView({ code }: { code: string }) {
   const { can } = useAuth();
   const { data, setData, error, loading, reload } = useLoad((s) => api.get<Detail>(`/orders/${code}`, s), [code]);
+  // Price review / status changes move the order in or out of the "รอยืนยันราคา" queue.
+  const stage = data ? `${data.order.status}:${data.order.price_status}` : '';
+  useEffect(() => {
+    if (stage) window.dispatchEvent(new Event('orders:refresh'));
+  }, [stage]);
   const [modal, setModal] = useState<null | 'status-confirmed' | 'status-completed' | 'status-cancelled' | 'payment' | 'assign'>(null);
 
   if (loading && !data) return <Loading />;

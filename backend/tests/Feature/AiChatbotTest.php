@@ -239,6 +239,21 @@ class AiChatbotTest extends TestCase
         $this->assertGreaterThan(1, $mine->estimated_price);
     }
 
+    public function test_a_message_sent_while_the_bot_is_answering_also_gets_an_answer(): void
+    {
+        $this->ai->say('ตอบข้อแรกค่ะ')->say('ตอบข้อสองค่ะ');
+        // The second message arrives during the first answer: its own job finds the lock taken.
+        $this->ai->beforeTurn = function (int $call) {
+            if ($call === 1) {
+                app(Omnichannel::class)->receive('line', 'u-1', 'คุณลูกค้า', 'ถามอีกข้อค่ะ');
+            }
+        };
+        $c = $this->customerSays('ข้อแรกค่ะ');
+
+        $this->assertSame(['ตอบข้อแรกค่ะ', 'ตอบข้อสองค่ะ'], $this->botMessages($c)->all());
+        $this->assertStringContainsString('ถามอีกข้อค่ะ', end($this->ai->calls[1])['content'][1]['text']);
+    }
+
     public function test_tickets_api_lists_and_updates(): void
     {
         $this->ai->callTool('handoff_to_staff', ['reason' => 'ร้องเรียนคนขับ']);
