@@ -190,9 +190,9 @@ class PortalController extends Controller
         $expected = TripEvent::STEPS[$b->trip_status ? array_search($b->trip_status, TripEvent::STEPS, true) + 1 : 0];
         abort_if($data['status'] !== $expected, 422, 'กรุณาทำตามลำดับ: ขั้นถัดไปคือ “'.TripEvent::LABELS[$expected].'”');
         abort_if($expected === 'started' && $b->pickup_at->gt(now()->addHours(12)), 422, 'ยังไม่ถึงเวลาเริ่มงานนี้');
-        // Evidence the back office and finance rely on (actual distance, customer sign-off).
+        // The odometer gives the actual distance the back office and finance rely on.
+        // The customer's signature is optional.
         abort_if(in_array($expected, ['picked_up', 'dropped_off'], true) && ! isset($data['odometer']), 422, 'กรุณาใส่เลขไมล์ปัจจุบัน');
-        abort_if($expected === 'picked_up' && ! $b->media()->where('kind', 'signature')->exists(), 422, 'กรุณาให้ลูกค้าเซ็นรับก่อนยืนยันรับผู้โดยสาร');
         if (isset($data['odometer']) && $b->odometer_start && in_array($expected, ['dropped_off', 'closed'], true) && $data['odometer'] < $b->odometer_start) {
             abort(422, 'เลขไมล์น้อยกว่าตอนรับผู้โดยสาร');
         }

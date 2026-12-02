@@ -12,12 +12,18 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'AP756 Driver', statusBarStyle: 'black-translucent' },
 };
 
-export const viewport: Viewport = { themeColor: '#c8102e', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#0b0608', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
-/** Separate root layout for the Driver Portal (mobile-first, red & white). */
+// Applies the saved glass theme before first paint (dark by default).
+const THEME_SCRIPT = `try{var t=localStorage.getItem('ap756-drv-theme');document.documentElement.dataset.drvTheme=t==='light'?'light':'dark'}catch(e){}`;
+
+/** Separate root layout for the Driver Portal (mobile-first, frosted glass, dark by default). */
 export default function DriverRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={prompt.variable}>
+    <html lang="th" className={prompt.variable} data-drv-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="drv">{children}</body>
     </html>
   );

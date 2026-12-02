@@ -26,14 +26,16 @@ interface Dash {
 }
 
 /* Booking status is a state, so it uses the status colors (each with a text label in the legend). */
+/* Booking status donut: theme colours, no green. The five live/done states were checked for colour-blind
+   separation (all pairs); cancelled/expired stay neutral grey. The legend carries every count. */
 const STATUS_COLOR: Record<string, string> = {
-  pending_payment: '#eda100',
-  deposit_paid: '#2a78d6',
-  paid: '#16a34a',
-  confirmed: '#0b7f3e',
-  completed: '#8a8a93',
-  cancelled: '#c8102e',
-  expired: '#c9cad3',
+  pending_payment: '#f59e0b',
+  deposit_paid: '#f9a8d4',
+  paid: '#60a5fa',
+  confirmed: '#e11d48',
+  completed: '#6d28d9',
+  cancelled: '#71717a',
+  expired: '#a1a1aa',
 };
 /* Service types: categorical slots 1–3 (validated; legend carries the values). */
 const SERVICE_COLOR: Record<string, string> = { airport: '#e11d48', business: '#3d7bc4', private: '#e3a237' };

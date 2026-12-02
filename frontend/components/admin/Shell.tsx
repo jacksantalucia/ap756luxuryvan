@@ -202,9 +202,39 @@ function Frame({ children }: { children: ReactNode }) {
           </button>
           <h1 className="grow">{title}</h1>
           <span className="badge red hide-sm">{session.user.role?.name}</span>
+          <ThemeSwitch />
         </header>
         <main className="content">{children}</main>
       </div>
     </div>
+  );
+}
+
+/** Dark / light glass theme. The choice is kept in this browser only (the layout's inline script applies it before paint). */
+function ThemeSwitch() {
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  useEffect(() => {
+    setTheme(document.documentElement.dataset.adminTheme === 'light' ? 'light' : 'dark');
+  }, []);
+  const toggle = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.adminTheme = next;
+    try {
+      localStorage.setItem('ap756-admin-theme', next);
+    } catch {
+      /* private mode: the theme still switches for this visit */
+    }
+    setTheme(next);
+  };
+  return (
+    <button className="theme-switch" onClick={toggle} role="switch" aria-checked={theme === 'light'} aria-label={theme === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด'} title={theme === 'dark' ? 'ธีมสว่าง' : 'ธีมมืด'}>
+      <span aria-hidden="true">
+        {theme === 'dark' ? (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>
+        ) : (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><circle cx="12" cy="12" r="4.5" fill="currentColor" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        )}
+      </span>
+    </button>
   );
 }
