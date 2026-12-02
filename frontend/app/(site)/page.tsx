@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { ContactPanel } from '@/components/ContactLinks';
 import HeroShowcase from '@/components/HeroShowcase';
+import HomeMotion from '@/components/home/HomeMotion';
+import ThaiJourney from '@/components/home/ThaiJourney';
 import {
   IconBriefcase,
   IconCard,
@@ -123,6 +125,9 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* ROAD TRIP: pinned scroll band through Bangkok → Pattaya → Hua Hin → Chiang Mai */}
+      <ThaiJourney />
+
       {/* FLEET */}
       <section id="fleet" className="section container">
         <div className="sec-head row">
@@ -229,6 +234,8 @@ export default async function Home() {
       <section id="contact" className="section container">
         <ContactPanel />
       </section>
+
+      <HomeMotion />
 
       <footer className="footer container">
         <div className="mut xs">
