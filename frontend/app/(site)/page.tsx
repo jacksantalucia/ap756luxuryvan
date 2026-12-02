@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ContactGrid } from '@/components/ContactLinks';
+import { ContactPanel } from '@/components/ContactLinks';
 import HeroShowcase from '@/components/HeroShowcase';
 import {
   IconBriefcase,
@@ -227,14 +227,7 @@ export default async function Home() {
 
       {/* CONTACT */}
       <section id="contact" className="section container">
-        <div className="contact card">
-          <div className="sec-head">
-            <span className="eyebrow"><i /> ติดต่อเรา</span>
-            <h2>สอบถาม จองรถ ได้ทุกช่องทาง</h2>
-            <p className="mut">ทีมงานพร้อมดูแลตลอด 24 ชั่วโมง</p>
-          </div>
-          <ContactGrid />
-        </div>
+        <ContactPanel />
       </section>
 
       <footer className="footer container">

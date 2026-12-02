@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { IconClose, IconCopy, IconFacebook, IconLine, IconPhone, IconWechat, IconWhatsapp } from './Icons';
+import Link from 'next/link';
+import { IconClock, IconClose, IconCopy, IconExternal, IconFacebook, IconLine, IconNext, IconPhone, IconWechat, IconWhatsapp } from './Icons';
 import { useContact } from './SiteContext';
 
 /** "+66 89 448 4888" from a wa.me link. */
@@ -59,6 +60,78 @@ export function ContactGrid() {
           <span><b>WeChat</b><small>{copied ? 'คัดลอก ID แล้ว ✓' : <>ID: {c.wechat_id} <IconCopy size={12} /></>}</small></span>
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Home page contact section: a large call card (the fastest way to book) beside
+ * the chat channels as rows in their brand colours, on a soft red glow.
+ */
+export function ContactPanel() {
+  const c = useContact();
+  const [copied, setCopied] = useState(false);
+  const copyWechat = async () => {
+    if (!c.wechat_id) return;
+    try {
+      await navigator.clipboard.writeText(c.wechat_id);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+  const [main, ...others] = c.phones;
+  const chats = [
+    c.line_url && { key: 'line', cls: 'c-line', href: c.line_url, icon: <IconLine />, name: 'LINE', sub: c.line_id ?? 'แชทกับเรา', act: 'แชทเลย' },
+    c.whatsapp && { key: 'wa', cls: 'c-wa', href: c.whatsapp, icon: <IconWhatsapp />, name: 'WhatsApp', sub: waLabel(c.whatsapp), act: 'แชทเลย' },
+    c.facebook && { key: 'fb', cls: 'c-fb', href: c.facebook, icon: <IconFacebook />, name: 'Facebook', sub: 'AP756 Luxury Van', act: 'เปิดเพจ' },
+  ].filter(Boolean) as { key: string; cls: string; href: string; icon: React.ReactNode; name: string; sub: string; act: string }[];
+
+  return (
+    <div className="c2">
+      <div className="c2-lead">
+        <span className="eyebrow"><i /> ติดต่อเรา</span>
+        <h2>สอบถาม จองรถ<br />ได้ทุกช่องทาง</h2>
+        <p className="mut">ทีมงานพร้อมดูแลตลอด 24 ชั่วโมง ตอบไวภายในไม่กี่นาที</p>
+        {main && (
+          <a href={`tel:${main.tel}`} className="c2-call">
+            <span className="c2-call-ico"><IconPhone size={24} /></span>
+            <span className="c2-call-txt">
+              <small><i className="c2-live" aria-hidden="true" /> โทรหาเราได้ 24 ชม.</small>
+              <b>{main.label}</b>
+            </span>
+            <span className="c2-call-go" aria-hidden="true"><IconNext size={18} /></span>
+          </a>
+        )}
+        <div className="c2-sub">
+          {others.map((p) => (
+            <a key={p.tel} href={`tel:${p.tel}`} className="c2-chip"><IconPhone size={14} /> {p.label}</a>
+          ))}
+          {c.email && <a href={`mailto:${c.email}`} className="c2-chip">{c.email}</a>}
+          <span className="c2-chip muted"><IconClock size={14} /> เปิดทุกวัน 24/7</span>
+        </div>
+        <Link href="/booking" className="btn btn-arrow c2-book">
+          จองรถออนไลน์ <span className="btn-arrow-ico"><IconNext size={18} /></span>
+        </Link>
+      </div>
+
+      <div className="c2-list" role="list">
+        {chats.map((it) => (
+          <a key={it.key} role="listitem" href={it.href} target="_blank" rel="noopener noreferrer" className={`c2-row ${it.cls}`}>
+            <span className="contact-ico">{it.icon}</span>
+            <span className="c2-row-txt"><b>{it.name}</b><small>{it.sub}</small></span>
+            <span className="c2-act">{it.act} <IconExternal size={13} /></span>
+          </a>
+        ))}
+        {c.wechat_id && (
+          <button type="button" role="listitem" onClick={copyWechat} className="c2-row c-wc">
+            <span className="contact-ico"><IconWechat /></span>
+            <span className="c2-row-txt"><b>WeChat</b><small>ID: {c.wechat_id}</small></span>
+            <span className="c2-act" aria-live="polite">{copied ? 'คัดลอกแล้ว ✓' : <>คัดลอก ID <IconCopy size={13} /></>}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
