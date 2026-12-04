@@ -57,10 +57,10 @@ class DashboardController extends Controller
 
         $byVehicle = Booking::join('vehicles', 'vehicles.id', '=', 'bookings.vehicle_id')
             ->where('bookings.created_at', '>=', $monthStart)->whereNotIn('bookings.status', [Booking::STATUS_EXPIRED, Booking::STATUS_CANCELLED])
-            ->groupBy('vehicles.id', 'vehicles.brand', 'vehicles.model')
-            ->select('vehicles.brand', 'vehicles.model', DB::raw('count(*) n'), DB::raw('sum(coalesce(final_price, estimated_price)) v'))
+            ->groupBy('vehicles.id', 'vehicles.slug', 'vehicles.brand', 'vehicles.model')
+            ->select('vehicles.slug', 'vehicles.brand', 'vehicles.model', DB::raw('count(*) n'), DB::raw('sum(coalesce(final_price, estimated_price)) v'))
             ->orderByDesc('n')->get()
-            ->map(fn ($r) => ['vehicle' => "{$r->brand} {$r->model}", 'bookings' => (int) $r->n, 'value' => $money ? (int) $r->v : null]);
+            ->map(fn ($r) => ['slug' => $r->slug, 'vehicle' => "{$r->brand} {$r->model}", 'bookings' => (int) $r->n, 'value' => $money ? (int) $r->v : null]);
 
         $byStatus = Booking::where('created_at', '>=', $monthStart)->selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')
             ->map(fn ($n, $s) => ['status' => $s, 'label' => Booking::STATUS_LABELS[$s] ?? $s, 'count' => (int) $n])->values();

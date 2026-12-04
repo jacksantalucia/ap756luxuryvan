@@ -191,7 +191,7 @@ export interface VehicleRow {
   seats: number;
   luggage: number;
   color: string;
-  body_style: 'van' | 'mpv';
+  body_style: 'van' | 'mpv' | 'sedan';
   badge: string | null;
   base_fare: number;
   included_km: number;

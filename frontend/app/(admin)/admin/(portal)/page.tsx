@@ -10,13 +10,14 @@ import { BarList, ColumnChart, Donut, LineChart, Sparkline } from '@/components/
 import { IAlert, ICal, IClock, IMoney, IOrders, IWheel } from '@/components/admin/icons';
 import { Badge, Empty, ErrorBox, Guard, Loading, PageHeader, useLoad } from '@/components/admin/ui';
 import { useAuth } from '@/components/admin/auth';
+import { vehicleThumb } from '@/lib/fleet';
 
 interface Dash {
   show_money: boolean;
   show_orders: boolean;
   kpi: Record<string, number>;
   series: { date: string; bookings: number; revenue: number | null }[];
-  by_vehicle: { vehicle: string; bookings: number; value: number | null }[];
+  by_vehicle: { slug: string; vehicle: string; bookings: number; value: number | null }[];
   by_status: { status: string; label: string; count: number }[];
   by_service: { service: string; bookings: number; value: number | null }[];
   monthly: { month: string; bookings: number; revenue: number | null; expenses: number | null }[];
@@ -233,7 +234,7 @@ function Dashboard() {
           <div className="card-b">
             {data.by_vehicle.length ? (
               <BarList
-                rows={data.by_vehicle.map((v) => ({ label: v.vehicle, value: v.bookings, sub: v.value !== null ? bahtCompact(v.value) : undefined }))}
+                rows={data.by_vehicle.map((v) => ({ label: v.vehicle, img: vehicleThumb(v.slug), value: v.bookings, sub: v.value !== null ? bahtCompact(v.value) : undefined }))}
                 format={(n) => `${n} งาน`}
               />
             ) : (

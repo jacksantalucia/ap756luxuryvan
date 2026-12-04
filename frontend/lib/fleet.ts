@@ -63,11 +63,12 @@ export const vanShape: Record<string, { length: number; height: number; hood: nu
 const bodyShape = {
   van: { length: 318, height: 140, hood: 54, roof: 0.94 },
   mpv: { length: 290, height: 118, hood: 62, roof: 0.88 },
+  sedan: { length: 300, height: 92, hood: 78, roof: 0.8 },
 };
 
 /** Shape for the 3D model: the tuned one for known models, else the body-style default. */
-export function shapeFor(slug: string | undefined, body?: 'van' | 'mpv' | null) {
-  return (slug && vanShape[slug]) || bodyShape[body === 'van' ? 'van' : 'mpv'];
+export function shapeFor(slug: string | undefined, body?: 'van' | 'mpv' | 'sedan' | null) {
+  return (slug && vanShape[slug]) || bodyShape[body === 'van' || body === 'sedan' ? body : 'mpv'];
 }
 
 /**
@@ -78,6 +79,16 @@ export function shapeFor(slug: string | undefined, body?: 'van' | 'mpv' | null) 
  */
 export interface VanPhoto { src: string; yaw: number; w: number; h: number }
 
+/**
+ * Every vehicle is scaled against this one frame (the size of the ALPHARD 40 photo set),
+ * so all cars appear the same size in cards, pages and charts. A photo's w/h is its drawn
+ * size inside this frame, not its pixel size.
+ */
+export const PHOTO_BOX = { w: 939, h: 409 };
+
+/** Drawn size for a single front three-quarter photo: as wide as the ALPHARD 40 one. */
+const front34 = (src: string, pxW: number, pxH: number): VanPhoto => ({ src, yaw: 45, w: 698, h: Math.round((698 * pxH) / pxW) });
+
 export const vanPhotos: Record<string, VanPhoto[]> = {
   'toyota-alphard-40': [
     { src: '/vehicles/toyota-alphard-40/front.png', yaw: 0, w: 439, h: 387 },
@@ -85,4 +96,14 @@ export const vanPhotos: Record<string, VanPhoto[]> = {
     { src: '/vehicles/toyota-alphard-40/side.png', yaw: 90, w: 939, h: 380 },
     { src: '/vehicles/toyota-alphard-40/rear.png', yaw: 180, w: 393, h: 396 },
   ],
+  // One front three-quarter photo each; the other side is the same photo mirrored.
+  'toyota-alphard-30': [front34('/vehicles/toyota-alphard-30/front34.png', 1000, 536)],
+  'mercedes-benz-sprinter': [front34('/vehicles/mercedes-benz-sprinter/front34.png', 1000, 552)],
+  'mercedes-benz-e-class-saloon': [front34('/vehicles/mercedes-benz-e-class-saloon/front34.png', 1000, 379)],
 };
+
+/** One still photo of the vehicle (front three-quarter), for lists and charts. */
+export function vehicleThumb(slug: string | null | undefined): string | null {
+  const photos = slug ? vanPhotos[slug] : undefined;
+  return photos ? (photos.find((p) => p.yaw === 45) ?? photos[0]).src : null;
+}

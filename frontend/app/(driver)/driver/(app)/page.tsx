@@ -9,7 +9,7 @@ import { IBell, IUser, IVan, IX } from '@/components/driver/icons';
 
 type Home = {
   driver: { name: string; nickname: string | null; is_available: boolean };
-  vehicle_today: { vehicle_id: number | null; vehicle: string | null; slug: string | null; plate_no: string | null; color: string | null; body_style: 'van' | 'mpv' | null };
+  vehicle_today: { vehicle_id: number | null; vehicle: string | null; slug: string | null; plate_no: string | null; color: string | null; body_style: 'van' | 'mpv' | 'sedan' | null };
   offers: JobCard[];
   today: JobCard[];
   upcoming: JobCard[];

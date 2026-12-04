@@ -17,7 +17,7 @@ export interface Vehicle {
   luggage: number;
   color: string;
   /** 3D model shape: high-roof van or MPV. */
-  body_style?: 'van' | 'mpv';
+  body_style?: 'van' | 'mpv' | 'sedan';
   badge: string | null;
   rating: number;
   pricing: {

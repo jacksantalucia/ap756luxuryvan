@@ -37,7 +37,7 @@ class CmsController extends Controller
             'seats' => ['sometimes', 'integer', 'between:'.SeatLayout::MIN.','.SeatLayout::MAX],
             'luggage' => [$req, 'integer', 'between:0,30'],
             'color' => [$req, 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'body_style' => [$req, Rule::in(['van', 'mpv'])],
+            'body_style' => [$req, Rule::in(['van', 'mpv', 'sedan'])],
             'badge' => ['nullable', 'string', 'max:30'],
             'base_fare' => [$req, 'integer', 'between:0,1000000'],
             'included_km' => [$req, 'integer', 'between:0,1000'],

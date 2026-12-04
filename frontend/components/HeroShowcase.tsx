@@ -16,7 +16,7 @@ export default function HeroShowcase({ fleet }: { fleet: Vehicle[] }) {
   return (
     <div className="showcase">
       <div className="showcase-ring" aria-hidden="true" />
-      <Van3D key={v.slug} slug={v.slug} body={v.body_style} color={v.color} height={300} />
+      <Van3D key={v.slug} slug={v.slug} name={v.name} body={v.body_style} color={v.color} height={300} />
       <div className="showcase-info card glass">
         <div>
           <div className="mut xs">{v.brand}</div>

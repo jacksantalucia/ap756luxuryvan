@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { VanPhoto } from '@/lib/fleet';
+import { PHOTO_BOX, type VanPhoto } from '@/lib/fleet';
 
 /**
  * 360° viewer built from a few real photos of the vehicle.
@@ -73,9 +73,10 @@ export default function PhotoVan360({
     return () => ro.disconnect();
   }, []);
 
-  // One scale for every photo so the vehicle keeps its size while turning.
-  const maxH = Math.max(...frames.map((f) => f.h));
-  const maxW = Math.max(...frames.map((f) => f.w));
+  // One scale for every photo (and every vehicle) so the car keeps its size while turning
+  // and all models appear the same size.
+  const maxH = Math.max(PHOTO_BOX.h, ...frames.map((f) => f.h));
+  const maxW = Math.max(PHOTO_BOX.w, ...frames.map((f) => f.w));
   const scale = width ? Math.min((height * 0.9) / maxH, (width * 0.96) / maxW) : 0;
 
   const apply = () => {

@@ -40,7 +40,7 @@ export default async function VehiclePage({ params }: { params: { slug: string }
             <BackButton fallback="/#fleet" />
             {v.badge && <span className="bdg static">{v.badge}</span>}
           </div>
-          <Van3D slug={v.slug} body={v.body_style} color={v.color} height={300} initialAngle={-35} />
+          <Van3D slug={v.slug} name={v.name} body={v.body_style} color={v.color} height={300} initialAngle={-35} />
         </div>
       </section>
 

@@ -410,12 +410,19 @@ export function Donut({
 }
 
 /** Ranked horizontal bars (single series): name + value, thin track. tone: money (revenue red) | cost (expense blue); the value text stays ink/green. */
-export function BarList({ rows, format, tone }: { rows: { label: string; value: number; sub?: string }[]; format: (v: number) => string; tone?: 'money' | 'cost' }) {
+export function BarList({ rows, format, tone }: { rows: { label: string; value: number; sub?: string; img?: string | null }[]; format: (v: number) => string; tone?: 'money' | 'cost' }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
+  const withImg = rows.some((r) => r.img !== undefined);
   return (
-    <div className={`hbar ${tone ?? ''}`}>
+    <div className={`hbar ${tone ?? ''}${withImg ? ' with-img' : ''}`}>
       {rows.map((r) => (
         <div className="hbar-row" key={r.label} title={`${r.label}: ${format(r.value)}`}>
+          {withImg && (
+            <span className="hbar-img" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {r.img ? <img src={r.img} alt="" loading="lazy" /> : <i>{r.label.slice(0, 1)}</i>}
+            </span>
+          )}
           <span className="sm" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {r.label}
           </span>

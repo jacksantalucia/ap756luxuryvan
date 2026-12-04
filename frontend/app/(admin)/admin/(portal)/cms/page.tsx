@@ -49,7 +49,7 @@ const COLORS = [
   { hex: '#1f3a5f', label: 'น้ำเงิน' },
 ];
 
-const BODY: Record<string, string> = { mpv: 'MPV (ทรงแบบ Alphard)', van: 'รถตู้หลังคาสูง (ทรงแบบ Sprinter / Majesty)' };
+const BODY: Record<string, string> = { mpv: 'MPV (ทรงแบบ Alphard)', van: 'รถตู้หลังคาสูง (ทรงแบบ Sprinter / Majesty)', sedan: 'รถเก๋ง (ทรงแบบ E-Class)' };
 
 const blankVehicle: VehicleRow = {
   id: 0, slug: '', brand: '', model: '', tagline: '', description: '', seats: 7, luggage: 4, color: '#0f0f13', body_style: 'mpv', badge: '',
@@ -88,7 +88,7 @@ function Vehicles() {
                     <span title={`สี ${v.color}`} style={{ width: 14, height: 14, borderRadius: 4, background: v.color, border: '1px solid var(--line-2)', flex: 'none' }} />
                     <b>{v.brand} {v.model}</b> {v.badge && <Badge tone="red">{v.badge}</Badge>}
                   </div>
-                  <div className="xs mut">{v.body_style === 'van' ? 'รถตู้หลังคาสูง' : 'MPV'} · {v.tagline}</div>
+                  <div className="xs mut">{v.body_style === 'van' ? 'รถตู้หลังคาสูง' : v.body_style === 'sedan' ? 'รถเก๋ง' : 'MPV'} · {v.tagline}</div>
                 </td>
                 <td className="num">{v.seats} / {v.luggage} ใบ</td>
                 <td className="num">{baht(v.base_fare)}<div className="xs mut">รวม {v.included_km} กม.</div></td>

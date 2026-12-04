@@ -11,7 +11,7 @@ export default function VehicleCard({ v, angle = -28 }: { v: Vehicle; angle?: nu
       <Link href={`/vehicles/${v.slug}`} className="card vcard">
         {v.badge && <span className="bdg">{v.badge}</span>}
         <div className="vcard-stage">
-          <Van3D slug={v.slug} body={v.body_style} color={v.color} height={170} autoRotate={false} interactive={false} initialAngle={angle} hint={false} />
+          <Van3D slug={v.slug} name={v.name} body={v.body_style} color={v.color} height={170} autoRotate={false} interactive={false} initialAngle={angle} hint={false} />
         </div>
         <div className="vcard-head">
           <div className="vcard-title">

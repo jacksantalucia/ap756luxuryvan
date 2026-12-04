@@ -27,22 +27,90 @@ use Illuminate\Support\Str;
  */
 class DemoRevenueSeeder extends Seeder
 {
-    private const MARK = 'DMX-';
+    protected const MARK = 'DMX-';
 
     public function run(): void
+    {
+        $make = $this->maker();
+        if (! $make) {
+            return;
+        }
+        $drivers = Driver::where('status', 'active')->get();
+        $now = now(config('app.timezone'));
+        $monthStart = $now->copy()->startOfMonth();
+
+        // 1) Busy current month: ~60 bookings created between the 1st and now (once per month).
+        $monthDone = Payment::where('reference_id', 'like', self::MARK.'%')->where('created_at', '>=', $monthStart)->exists();
+        $span = max(60, $monthStart->diffInMinutes($now));
+        for ($i = 0; ! $monthDone && $i < 60; $i++) {
+            $created = $monthStart->copy()->addMinutes(mt_rand(0, (int) $span - 30));
+            $pickup = $created->copy()->startOfDay()->addDays(mt_rand(0, 16));
+            $make($created, $pickup, true);
+        }
+
+        // 2) Earlier months of the 6-month chart that have no bookings yet: completed trips, growing towards now.
+        for ($m = 5; $m >= 1; $m--) {
+            $from = $monthStart->copy()->subMonthsNoOverflow($m);
+            $to = $from->copy()->endOfMonth();
+            if (Booking::whereBetween('created_at', [$from, $to])->count() >= 15) {
+                continue; // month already has enough trips
+            }
+            $n = 22 + (5 - $m) * 7;
+            for ($i = 0; $i < $n; $i++) {
+                $pickup = $from->copy()->addDays(mt_rand(1, $from->daysInMonth - 1));
+                $created = $pickup->copy()->subDays(mt_rand(1, 6))->setTime(mt_rand(8, 21), mt_rand(0, 59));
+                if ($created->lt($from)) {
+                    $created = $from->copy()->addHours(mt_rand(8, 20));
+                }
+                $make($created, $pickup, false);
+            }
+            foreach ($drivers as $drv) {
+                Expense::create(['spent_on' => $from->toDateString(), 'category' => 'salary', 'description' => "เงินเดือนคนขับ {$drv->nickname}", 'amount' => 18000, 'driver_id' => $drv->id]);
+            }
+            Expense::create(['spent_on' => $from->toDateString(), 'category' => 'office', 'description' => 'ค่าเช่าสำนักงาน', 'amount' => 15000, 'withholding_tax' => 750, 'vendor' => 'บจก. อาคารสยาม']);
+            Expense::create(['spent_on' => $from->copy()->addDays(14)->toDateString(), 'category' => 'fuel', 'description' => 'น้ำมันดีเซล (รวมทั้งเดือน)', 'amount' => mt_rand(28000, 42000), 'vendor' => 'PTT Station']);
+        }
+
+        // 3) This month's costs so far.
+        if ($monthDone) {
+            $this->command?->info('Current month already seeded — only thin earlier months were filled.');
+
+            return;
+        }
+        foreach ($drivers as $drv) {
+            Expense::firstOrCreate(['spent_on' => $monthStart->toDateString(), 'category' => 'salary', 'driver_id' => $drv->id], ['description' => "เงินเดือนคนขับ {$drv->nickname}", 'amount' => 18000]);
+        }
+        Expense::firstOrCreate(['spent_on' => $monthStart->toDateString(), 'category' => 'office', 'description' => 'ค่าเช่าสำนักงาน'], ['amount' => 15000, 'withholding_tax' => 750, 'vendor' => 'บจก. อาคารสยาม']);
+        Expense::firstOrCreate(['spent_on' => $monthStart->toDateString(), 'category' => 'marketing', 'description' => 'โฆษณา Facebook / Google'], ['amount' => 8560, 'vat_amount' => 560, 'vendor' => 'Meta / Google']);
+        for ($d = $monthStart->copy(); $d->lte($now); $d->addDay()) {
+            for ($k = 0; $k < 3; $k++) {
+                $amt = mt_rand(1200, 3500);
+                Expense::create(['spent_on' => $d->toDateString(), 'category' => 'fuel', 'description' => 'เติมน้ำมันดีเซล', 'amount' => $amt, 'vat_amount' => (int) round($amt * 7 / 107),
+                    'vendor' => ['PTT Station', 'Shell', 'Bangchak'][mt_rand(0, 2)], 'receipt_no' => 'RF'.mt_rand(100000, 999999), 'driver_id' => $drivers[mt_rand(0, $drivers->count() - 1)]->id]);
+            }
+            Expense::create(['spent_on' => $d->toDateString(), 'category' => 'toll', 'description' => 'ค่าทางด่วน/ที่จอดรถ', 'amount' => mt_rand(200, 900), 'vendor' => 'การทางพิเศษฯ']);
+        }
+
+        $rev = (int) Payment::where('status', Payment::STATUS_PAID)->where('paid_at', '>=', $monthStart)->sum('amount_satang') / 100;
+        $this->command?->info('Demo revenue added. Money in this month: '.number_format($rev).' THB');
+    }
+
+    /**
+     * Returns a function that creates one demo booking (with its demo payments), or null when the
+     * demo customers/drivers are missing. Pass a vehicle to book that one instead of a random one.
+     */
+    protected function maker(): ?\Closure
     {
         $customers = Customer::whereJsonContains('tags', 'demo')->get();
         $drivers = Driver::where('status', 'active')->get();
         if ($customers->isEmpty() || $drivers->isEmpty()) {
             $this->command?->error('Run DemoDataSeeder first (needs demo customers and drivers).');
 
-            return;
+            return null;
         }
 
         mt_srand(2026);
-        $tz = config('app.timezone');
-        $now = now($tz);
-        $monthStart = $now->copy()->startOfMonth();
+        $now = now(config('app.timezone'));
         $vehicles = Vehicle::where('is_active', true)->get()->values();
         $pricing = new PricingService;
         $places = [
@@ -52,8 +120,8 @@ class DemoRevenueSeeder extends Seeder
         ];
         $hours = [5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 17, 19, 21];
 
-        $make = function (Carbon $created, Carbon $pickup, bool $busyMonth) use ($customers, $drivers, $vehicles, $pricing, $places, $hours, $now) {
-            $vehicle = $vehicles[mt_rand(0, $vehicles->count() - 1)];
+        return function (Carbon $created, Carbon $pickup, bool $busyMonth, ?Vehicle $only = null) use ($customers, $drivers, $vehicles, $pricing, $places, $hours, $now) {
+            $vehicle = $only ?? $vehicles[mt_rand(0, $vehicles->count() - 1)];
             $customer = $customers[mt_rand(0, $customers->count() - 1)];
             $service = ['airport', 'airport', 'business', 'private', 'airport'][mt_rand(0, 4)];
             $rental = $service === 'airport' ? 'transfer' : ['transfer', 'hourly', 'daily'][mt_rand(0, 2)];
@@ -132,60 +200,5 @@ class DemoRevenueSeeder extends Seeder
             }
             Booking::withoutEvents(fn () => $booking->update(['paid_amount' => $paidSum]));
         };
-
-        // 1) Busy current month: ~60 bookings created between the 1st and now (once per month).
-        $monthDone = Payment::where('reference_id', 'like', self::MARK.'%')->where('created_at', '>=', $monthStart)->exists();
-        $span = max(60, $monthStart->diffInMinutes($now));
-        for ($i = 0; ! $monthDone && $i < 60; $i++) {
-            $created = $monthStart->copy()->addMinutes(mt_rand(0, (int) $span - 30));
-            $pickup = $created->copy()->startOfDay()->addDays(mt_rand(0, 16));
-            $make($created, $pickup, true);
-        }
-
-        // 2) Earlier months of the 6-month chart that have no bookings yet: completed trips, growing towards now.
-        for ($m = 5; $m >= 1; $m--) {
-            $from = $monthStart->copy()->subMonthsNoOverflow($m);
-            $to = $from->copy()->endOfMonth();
-            if (Booking::whereBetween('created_at', [$from, $to])->count() >= 15) {
-                continue; // month already has enough trips
-            }
-            $n = 22 + (5 - $m) * 7;
-            for ($i = 0; $i < $n; $i++) {
-                $pickup = $from->copy()->addDays(mt_rand(1, $from->daysInMonth - 1));
-                $created = $pickup->copy()->subDays(mt_rand(1, 6))->setTime(mt_rand(8, 21), mt_rand(0, 59));
-                if ($created->lt($from)) {
-                    $created = $from->copy()->addHours(mt_rand(8, 20));
-                }
-                $make($created, $pickup, false);
-            }
-            foreach ($drivers as $drv) {
-                Expense::create(['spent_on' => $from->toDateString(), 'category' => 'salary', 'description' => "เงินเดือนคนขับ {$drv->nickname}", 'amount' => 18000, 'driver_id' => $drv->id]);
-            }
-            Expense::create(['spent_on' => $from->toDateString(), 'category' => 'office', 'description' => 'ค่าเช่าสำนักงาน', 'amount' => 15000, 'withholding_tax' => 750, 'vendor' => 'บจก. อาคารสยาม']);
-            Expense::create(['spent_on' => $from->copy()->addDays(14)->toDateString(), 'category' => 'fuel', 'description' => 'น้ำมันดีเซล (รวมทั้งเดือน)', 'amount' => mt_rand(28000, 42000), 'vendor' => 'PTT Station']);
-        }
-
-        // 3) This month's costs so far.
-        if ($monthDone) {
-            $this->command?->info('Current month already seeded — only thin earlier months were filled.');
-
-            return;
-        }
-        foreach ($drivers as $drv) {
-            Expense::firstOrCreate(['spent_on' => $monthStart->toDateString(), 'category' => 'salary', 'driver_id' => $drv->id], ['description' => "เงินเดือนคนขับ {$drv->nickname}", 'amount' => 18000]);
-        }
-        Expense::firstOrCreate(['spent_on' => $monthStart->toDateString(), 'category' => 'office', 'description' => 'ค่าเช่าสำนักงาน'], ['amount' => 15000, 'withholding_tax' => 750, 'vendor' => 'บจก. อาคารสยาม']);
-        Expense::firstOrCreate(['spent_on' => $monthStart->toDateString(), 'category' => 'marketing', 'description' => 'โฆษณา Facebook / Google'], ['amount' => 8560, 'vat_amount' => 560, 'vendor' => 'Meta / Google']);
-        for ($d = $monthStart->copy(); $d->lte($now); $d->addDay()) {
-            for ($k = 0; $k < 3; $k++) {
-                $amt = mt_rand(1200, 3500);
-                Expense::create(['spent_on' => $d->toDateString(), 'category' => 'fuel', 'description' => 'เติมน้ำมันดีเซล', 'amount' => $amt, 'vat_amount' => (int) round($amt * 7 / 107),
-                    'vendor' => ['PTT Station', 'Shell', 'Bangchak'][mt_rand(0, 2)], 'receipt_no' => 'RF'.mt_rand(100000, 999999), 'driver_id' => $drivers[mt_rand(0, $drivers->count() - 1)]->id]);
-            }
-            Expense::create(['spent_on' => $d->toDateString(), 'category' => 'toll', 'description' => 'ค่าทางด่วน/ที่จอดรถ', 'amount' => mt_rand(200, 900), 'vendor' => 'การทางพิเศษฯ']);
-        }
-
-        $rev = (int) Payment::where('status', Payment::STATUS_PAID)->where('paid_at', '>=', $monthStart)->sum('amount_satang') / 100;
-        $this->command?->info('Demo revenue added. Money in this month: '.number_format($rev).' THB');
     }
 }

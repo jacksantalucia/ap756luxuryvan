@@ -83,8 +83,10 @@ function CabinSide({ cabinLen, rearWheelAt, frontWheelAt, mirror }: { cabinLen: 
 
 type Van3DProps = {
   slug?: string;
+  /** Vehicle name for the photo's alt text. */
+  name?: string;
   /** Body style for vehicles without a tuned shape (added in the CMS). */
-  body?: 'van' | 'mpv' | null;
+  body?: 'van' | 'mpv' | 'sedan' | null;
   color?: string;
   height?: number;
   autoRotate?: boolean;
@@ -93,18 +95,22 @@ type Van3DProps = {
   hint?: boolean;
 };
 
-/** Uses the real-photo 360° viewer when the vehicle has photos, else the CSS model. */
+/**
+ * Uses the real-photo 360° viewer when the vehicle has photos, else the CSS model.
+ * A vehicle with a single photo is shown still: there are no other angles to turn to.
+ */
 export default function Van3D(props: Van3DProps) {
   const photos = vanPhotos[props.slug ?? ''];
   if (photos) {
+    const still = photos.length < 2;
     return (
       <PhotoVan360
         photos={photos}
-        alt={fallbackFleet.find((v) => v.slug === props.slug)?.name ?? 'รถตู้ VIP'}
+        alt={props.name ?? fallbackFleet.find((v) => v.slug === props.slug)?.name ?? 'รถตู้ VIP'}
         height={props.height}
-        autoRotate={props.autoRotate}
-        interactive={props.interactive}
-        hint={props.hint}
+        autoRotate={still ? false : props.autoRotate}
+        interactive={still ? false : props.interactive}
+        hint={still ? false : props.hint}
         initialYaw={45}
       />
     );
