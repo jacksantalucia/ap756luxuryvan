@@ -190,9 +190,10 @@ class PortalController extends Controller
         $expected = TripEvent::STEPS[$b->trip_status ? array_search($b->trip_status, TripEvent::STEPS, true) + 1 : 0];
         abort_if($data['status'] !== $expected, 422, 'กรุณาทำตามลำดับ: ขั้นถัดไปคือ “'.TripEvent::LABELS[$expected].'”');
         abort_if($expected === 'started' && $b->pickup_at->gt(now()->addHours(12)), 422, 'ยังไม่ถึงเวลาเริ่มงานนี้');
-        // The odometer gives the actual distance the back office and finance rely on.
-        // The customer's signature is optional.
-        abort_if(in_array($expected, ['picked_up', 'dropped_off'], true) && ! isset($data['odometer']), 422, 'กรุณาใส่เลขไมล์ปัจจุบัน');
+        // Each step needs its photos first (see TripMedia::STEP_PHOTOS).
+        $missing = TripMedia::missingFor($b, $expected);
+        abort_if($missing, 422, 'กรุณาถ่ายรูปก่อน: '.implode(', ', $missing));
+        // The odometer is no longer asked for; a reading that is sent is still checked.
         if (isset($data['odometer']) && $b->odometer_start && in_array($expected, ['dropped_off', 'closed'], true) && $data['odometer'] < $b->odometer_start) {
             abort(422, 'เลขไมล์น้อยกว่าตอนรับผู้โดยสาร');
         }
@@ -211,6 +212,8 @@ class PortalController extends Controller
                 $update['status'] = Booking::STATUS_COMPLETED;
             }
             $b->update($update);
+            // Work time follows the trip: from the customer's pick-up time to closing the job.
+            DriverRules::syncTrip($b, $expected);
         });
         ActivityLog::record('driver.trip_'.$expected, $b, "{$d->name}: ".TripEvent::LABELS[$expected]);
 
@@ -228,15 +231,18 @@ class PortalController extends Controller
         ]);
         $b = $this->job($request, $code);
         abort_if($b->driver_response !== 'accepted', 422, 'กรุณากดรับงานก่อน');
-        abort_if($b->media()->count() >= 12, 422, 'แนบรูปได้สูงสุด 12 รูปต่องาน');
+        abort_if(! $b->trip_status, 422, 'กรุณากดเริ่มงานก่อน');
+        abort_if($b->trip_status === 'closed', 422, 'ปิดงานนี้ไปแล้ว');
+        // Photos belong to the step the driver is about to confirm.
+        $next = TripEvent::STEPS[array_search($b->trip_status, TripEvent::STEPS, true) + 1];
+        abort_if(TripMedia::stepOf($data['kind']) !== $next, 422, 'รูปนี้ไม่ใช่ของขั้นตอนปัจจุบัน');
         abort_unless(@getimagesize($data['file']->getRealPath()), 422, 'ไฟล์ไม่ใช่รูปภาพ');
 
-        if ($data['kind'] === 'signature') {
-            $b->media()->where('kind', 'signature')->get()->each(function (TripMedia $m) {
-                Storage::disk('local')->delete($m->path);
-                $m->delete();
-            });
-        }
+        // One photo per kind: a retake replaces the old one.
+        $b->media()->where('kind', $data['kind'])->get()->each(function (TripMedia $m) {
+            Storage::disk('local')->delete($m->path);
+            $m->delete();
+        });
         $path = $data['file']->storeAs("trips/{$b->id}", Str::uuid().'.'.$data['file']->extension(), 'local');
         $m = $b->media()->create([
             'driver_id' => $this->driver($request)->id,
@@ -262,7 +268,9 @@ class PortalController extends Controller
     public function deleteMedia(Request $request, TripMedia $media)
     {
         $b = $media->booking;
-        abort_unless($b && $b->driver_id === $this->driver($request)->id && $b->trip_status !== 'closed', 404);
+        abort_unless($b && $b->driver_id === $this->driver($request)->id && $b->trip_status && $b->trip_status !== 'closed', 404);
+        $next = TripEvent::STEPS[array_search($b->trip_status, TripEvent::STEPS, true) + 1];
+        abort_if(TripMedia::stepOf($media->kind) !== $next, 422, 'ขั้นตอนนี้ยืนยันไปแล้ว ลบรูปไม่ได้');
         Storage::disk('local')->delete($media->path);
         $media->delete();
 
@@ -277,7 +285,6 @@ class PortalController extends Controller
         $tz = $this->tz();
         $date = $request->query('date') ? Carbon::parse($request->query('date'), $tz) : now($tz);
         $list = Expense::with('booking:id,code')->where('driver_id', $d->id)->where('from_driver', true)->whereDate('spent_on', $date->toDateString())->latest('id')->get();
-        $lastFuel = Expense::where('driver_id', $d->id)->where('category', 'fuel')->whereNotNull('odometer')->latest('id')->first();
         $jobs = Booking::where('driver_id', $d->id)->where('driver_response', 'accepted')
             ->whereBetween('pickup_at', [$date->copy()->subDay()->startOfDay(), $date->copy()->endOfDay()])->orderBy('pickup_at')->get();
 
@@ -292,7 +299,6 @@ class PortalController extends Controller
                 'booking_code' => $e->booking?->code, 'status' => $e->status, 'reject_reason' => $e->reject_reason,
                 'has_receipt' => (bool) $e->receipt_path, 'time' => $e->created_at?->timezone($tz)->format('H:i'),
             ]),
-            'last_fuel' => $lastFuel ? ['odometer' => $lastFuel->odometer, 'liters' => (float) $lastFuel->liters] : null,
             'jobs' => $jobs->map(fn ($b) => ['code' => $b->code, 'label' => "{$b->code} · {$b->pickup_address} → {$b->dropoff_address}"]),
         ]);
     }
@@ -374,26 +380,5 @@ class PortalController extends Controller
             'week_total' => array_sum(array_map(fn ($x) => $x['regular'] + $x['ot'], $week)),
             'week_ot' => array_sum(array_column($week, 'ot')),
         ]);
-    }
-
-    public function clock(Request $request, string $action)
-    {
-        abort_unless(in_array($action, ['in', 'out'], true), 404);
-        $d = $this->driver($request);
-        $date = now($this->tz())->toDateString();
-        $day = WorkDay::firstOrNew(['driver_id' => $d->id, 'work_date' => $date]);
-
-        if ($action === 'in') {
-            abort_if($day->clock_in, 422, 'ลงเวลาเข้างานวันนี้แล้ว');
-            $day->fill(['clock_in' => now(), 'vehicle_id' => $day->vehicle_id ?? $d->vehicle_id, 'plate_no' => $day->plate_no ?? $d->plate_no, 'status' => 'open'])->save();
-            ActivityLog::record('driver.clock_in', $d, "{$d->name} ลงเวลาเข้างาน");
-        } else {
-            abort_unless($day->clock_in && ! $day->clock_out, 422, 'ยังไม่ได้ลงเวลาเข้างาน');
-            $day->clock_out = now();
-            DriverRules::settle($day)->save();
-            ActivityLog::record('driver.clock_out', $d, "{$d->name} ลงเวลาออกงาน (OT ".intdiv($day->ot_minutes, 60).' ชม. '.($day->ot_minutes % 60).' น.)');
-        }
-
-        return $this->time($request);
     }
 }

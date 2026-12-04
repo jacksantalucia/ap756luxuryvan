@@ -238,6 +238,10 @@ export default async function Home() {
       <HomeMotion />
 
       <footer className="footer container">
+        <nav className="footer-links" aria-label="ลิงก์ท้ายเว็บ">
+          <Link href="/booking">จองรถตู้</Link>
+          <Link href="/agent">ร่วมเป็น Agent</Link>
+        </nav>
         <div className="mut xs">
           © {new Date().getFullYear()} {site.name} · {site.tagline}
         </div>

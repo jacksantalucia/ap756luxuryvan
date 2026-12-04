@@ -16,6 +16,7 @@ class Expense extends Model
         'insurance' => 'ประกัน/ภาษีรถ',
         'marketing' => 'การตลาด',
         'office' => 'สำนักงาน',
+        'commission' => 'ค่าคอมมิชชั่น Agent',
         'other' => 'อื่น ๆ',
     ];
 

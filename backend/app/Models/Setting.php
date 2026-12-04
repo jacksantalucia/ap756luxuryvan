@@ -84,6 +84,13 @@ class Setting extends Model
             // Extra facts the bot may use (policies, FAQ). Plain text, one fact per line.
             'knowledge' => "บริการ: รับส่งสนามบิน (สุวรรณภูมิ ดอนเมือง อู่ตะเภา), งานธุรกิจ, ทริปส่วนตัว เหมาชั่วโมงหรือรายวัน\nราคารวมคนขับ น้ำมัน แล้ว ค่าทางด่วนและที่จอดรถตามจริง\nจองล่วงหน้าอย่างน้อย 2 ชั่วโมง ชำระมัดจำ 30% หรือเต็มจำนวนผ่านบัตรหรือ QR PromptPay\nทีมงานจะยืนยันราคาสุทธิอีกครั้งหลังชำระเงิน",
         ],
+        // Agent Program: referral links/codes and monthly commission payouts.
+        'agent_program' => [
+            'enabled' => true,
+            'default_rate' => 10,   // % of what the customer paid
+            'hold_days' => 7,       // after the trip is completed, before a commission can be approved
+            'cookie_days' => 30,    // how long the website remembers a referral link
+        ],
         'company' => [
             'legal_name' => 'AP756 Luxury Van',
             'tax_id' => null,

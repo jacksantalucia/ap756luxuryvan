@@ -37,7 +37,10 @@ class WorkDay extends Model
             return 0;
         }
 
-        return (int) $this->clock_in->diffInMinutes($this->clock_out ?? now(), true);
+        $end = $this->clock_out ?? now();
+
+        // Work counts from the customer's pick-up time, which can still be ahead.
+        return $end->lte($this->clock_in) ? 0 : (int) $this->clock_in->diffInMinutes($end, true);
     }
 
     public function toPortalArray(): array

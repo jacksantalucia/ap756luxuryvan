@@ -48,6 +48,8 @@ export interface Order {
   total: number;
   paid_amount: number;
   outstanding: number;
+  source?: 'web' | 'chat' | 'admin' | 'agent';
+  agent_id?: number | null;
   created_at: string;
 }
 
@@ -70,6 +72,8 @@ export interface OrderDetail extends Order {
   assigned_at: string | null;
   odometer_start: number | null;
   odometer_end: number | null;
+  /** Agent Program: who referred this booking, the rate at booking time and its commission. */
+  agent: { id: number; code: string | null; name: string; status: string; rate: number | null; commission: import('./agents').Commission | null } | null;
   trip_events: { status: string; label: string; at: string; lat: number | null; lng: number | null; odometer: number | null; note: string | null }[];
   media: { id: number; kind: string; label: string; lat: number | null; lng: number | null; taken_at: string }[];
   payments: { id: number; provider: string; method: string; plan: string; amount: number; status: string; reference_id: string; paid_at: string | null; created_at: string }[];

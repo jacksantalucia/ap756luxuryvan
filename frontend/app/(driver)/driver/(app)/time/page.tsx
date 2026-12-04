@@ -16,7 +16,7 @@ type Data = {
 
 const DAYS = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'];
 const STATUS: Record<string, [string, string]> = {
-  open: ['กำลังทำงาน · คำนวณจริงเมื่อลงเวลาออก', 'amber'],
+  open: ['กำลังทำงาน · คำนวณจริงเมื่อปิดงาน', 'amber'],
   pending: ['รอแอดมินอนุมัติ · ตามกติกา OT ของบริษัท', 'amber'],
   approved: ['อนุมัติแล้ว', 'green'],
   rejected: ['ไม่อนุมัติ', 'red'],
@@ -25,25 +25,12 @@ const STATUS: Record<string, [string, string]> = {
 export default function TimePage() {
   const toast = useToast();
   const [data, setData] = useState<Data | null>(null);
-  const [busy, setBusy] = useState(false);
   const load = useCallback(() => dapi.get<Data>('/time').then(setData).catch((e) => toast(e.message, true)), [toast]);
   useEffect(() => {
     load();
     const t = setInterval(load, 60000); // keep the live counter moving
     return () => clearInterval(t);
   }, [load]);
-
-  const clock = async (a: 'in' | 'out') => {
-    setBusy(true);
-    try {
-      setData(await dapi.post<Data>(`/time/clock-${a}`));
-      toast(a === 'in' ? 'ลงเวลาเข้างานแล้ว' : 'ลงเวลาออกงานแล้ว');
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ', true);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   if (!data) return <div className="center"><span className="spinner dark" /></div>;
   const t = data.today;
@@ -72,18 +59,20 @@ export default function TimePage() {
             <div className="c"><b className="num">{hm(worked)}</b><span className="sm mut">ชม. วันนี้</span></div>
           </div>
           <div className="kv sm">
-            <span className="mut">เข้างาน</span><span className="num">{t?.clock_in ? tTime(t.clock_in) : '–'}</span>
-            <span className="mut">ออกงาน</span><span>{t?.clock_out ? tTime(t.clock_out) : working ? 'กำลังทำงาน' : '–'}</span>
+            <span className="mut">เริ่มงาน</span><span className="num">{t?.clock_in ? tTime(t.clock_in) : '–'}</span>
+            <span className="mut">ปิดงาน</span><span>{t?.clock_out ? tTime(t.clock_out) : working ? 'กำลังทำงาน' : '–'}</span>
             <span className="mut">เวลาปกติ</span><span className="num">{hm(Math.min(worked, cap))} ชม.</span>
             <span className="red">OT</span><span className="red num">{hm(Math.max(0, worked - cap))} ชม.</span>
           </div>
         </section>
 
-        {!t?.clock_out && (
-          <button className="btn block lg" disabled={busy} onClick={() => clock(working ? 'out' : 'in')}>
-            {busy ? <span className="spinner" /> : <><IClock /> {working ? 'บันทึกเวลาออกงาน' : 'บันทึกเวลาเข้างาน'}</>}
-          </button>
-        )}
+        <div className="notice row" style={{ gap: 10, alignItems: 'flex-start' }}>
+          <IClock />
+          <span className="sm">
+            บันทึกเวลาอัตโนมัติ ไม่ต้องกดลงเวลา: เริ่มนับจาก <b>เวลาที่ลูกค้านัดรับ</b> จนถึงเวลาที่กด <b>ปิดงาน</b>{' · '}
+            {data.rules.regular_hours} ชม. แรกเป็นเวลาปกติ ส่วนที่เกินเป็น OT
+          </span>
+        </div>
 
         {t && (t.clock_in) && (
           <section className="card card-pad calc">

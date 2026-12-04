@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AgentController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CmsController;
 use App\Http\Controllers\Admin\CustomerController;
@@ -37,6 +38,22 @@ Route::middleware('admin')->group(function () {
     Route::post('/orders/{booking:code}/status', [OrderController::class, 'updateStatus'])->middleware('perm:orders.manage');
     Route::post('/orders/{booking:code}/payments', [OrderController::class, 'recordPayment'])->middleware('perm:orders.manage');
     Route::post('/orders/{booking:code}/note', [OrderController::class, 'note'])->middleware('perm:orders.review,orders.manage');
+    Route::put('/orders/{booking:code}/agent', [AgentController::class, 'assignToOrder'])->middleware('perm:agents.manage');
+
+    // Agent Program
+    Route::get('/agents/summary', [AgentController::class, 'summary'])->middleware('perm:agents.view');
+    Route::get('/agents/options', [AgentController::class, 'options'])->middleware('perm:agents.manage');
+    Route::put('/agents/program', [AgentController::class, 'updateProgram'])->middleware('perm:agents.manage');
+    Route::get('/agents', [AgentController::class, 'index'])->middleware('perm:agents.view');
+    Route::get('/agents/{agent}', [AgentController::class, 'show'])->whereNumber('agent')->middleware('perm:agents.view');
+    Route::put('/agents/{agent}', [AgentController::class, 'update'])->whereNumber('agent')->middleware('perm:agents.manage');
+    Route::get('/commissions', [AgentController::class, 'commissions'])->middleware('perm:agents.view');
+    Route::post('/commissions/approve', [AgentController::class, 'approve'])->middleware('perm:commissions.approve');
+    Route::post('/commissions/{commission}/void', [AgentController::class, 'void'])->middleware('perm:commissions.approve');
+    Route::get('/payouts', [AgentController::class, 'payouts'])->middleware('perm:agents.view');
+    Route::post('/payouts', [AgentController::class, 'createPayouts'])->middleware('perm:commissions.pay');
+    Route::post('/payouts/{payout}/paid', [AgentController::class, 'markPaid'])->middleware('perm:commissions.pay');
+    Route::get('/payouts/{payout}/export', [AgentController::class, 'exportPayout'])->middleware('perm:commissions.pay');
     Route::get('/orders/{booking:code}/media/{media}', [OrderController::class, 'media'])->middleware('perm:orders.view,dispatch.view');
 
     // Driver Portal accounts, timesheets (OT) and rules

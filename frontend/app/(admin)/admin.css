@@ -761,3 +761,34 @@ html[data-admin-theme="light"] .theme-switch span { transform: translateX(28px);
 @media print {
   body.adm::before, body.adm::after { display: none; }
 }
+
+/* ---------- Agent Program ---------- */
+.ag-split { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 1180px) { .ag-split { grid-template-columns: minmax(0, 1fr) 360px; } .ag-detail { position: sticky; top: 76px; } }
+.tbl tr.sel td { background: var(--red-soft); }
+.ag-code { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: 12px; background: var(--grey-soft); padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+.ag-detail { padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ag-detail h3 { font-size: 17px; }
+.ag-dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px 10px; font-size: 13px; margin: 0; }
+.ag-dl dt { color: var(--muted); }
+.ag-dl dd { margin: 0; overflow-wrap: anywhere; }
+.ag-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ag-box h5 { margin: 0; font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.ag-check { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.ag-rate { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.ag-rate .inp { width: 76px; text-align: right; }
+.ag-link { display: flex; gap: 6px; }
+.ag-link .inp { flex: 1; min-width: 0; font-size: 12.5px; background: var(--grey-soft); }
+.ag-qr { display: flex; gap: 12px; align-items: center; }
+.ag-qr img { width: 96px; height: 96px; border-radius: 8px; border: 1px solid var(--line); background: #fff; flex: none; }
+.ag-qr a { color: var(--red); }
+.ag-mini { display: flex; flex-direction: column; }
+.ag-mini-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: inherit; }
+.ag-mini-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-mini-row:last-child { border-bottom: 0; }
+.ag-sumbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.ag-payouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.ag-po { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.ag-lines { display: grid; gap: 5px; font-size: 13px; }
+.ag-lines > div { display: flex; justify-content: space-between; gap: 10px; }
+.ag-lines .tot { border-top: 1px dashed var(--line); padding-top: 6px; font-weight: 700; font-size: 14px; }

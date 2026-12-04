@@ -7,6 +7,7 @@ import BackButton from '@/components/BackButton';
 import { IconBag, IconBriefcase, IconCalendar, IconClock, IconNext, IconPalm, IconPlane, IconUser, IconPhone, IconUsers } from '@/components/Icons';
 import LocationField, { emptyLocation, type LocationValue } from '@/components/LocationField';
 import Van3D from '@/components/Van3D';
+import { checkAgentRef, clearAgentRef, readAgentRef, saveAgentRef } from '@/lib/agentRef';
 import { api, ApiError } from '@/lib/api';
 import { fallbackFleet } from '@/lib/fleet';
 import { baht, estimate } from '@/lib/pricing';
@@ -58,10 +59,31 @@ export default function BookingForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  // Agent Program: a remembered referral link, or a code typed by the customer.
+  const [agent, setAgent] = useState<{ code: string; name: string } | null>(null);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeInput, setCodeInput] = useState('');
+  const [codeMsg, setCodeMsg] = useState('');
 
   useEffect(() => {
     api.vehicles().then(setFleet).catch(() => {});
+    const r = readAgentRef();
+    if (r) setAgent({ code: r.code, name: r.name });
   }, []);
+
+  const applyCode = async () => {
+    if (!codeInput.trim()) return;
+    setCodeMsg('');
+    const a = await checkAgentRef(codeInput);
+    if (!a) {
+      setCodeMsg('ไม่พบโค้ดนี้ หรือโค้ดยังไม่เปิดใช้งาน');
+      return;
+    }
+    setAgent({ code: a.code, name: a.name });
+    saveAgentRef(a.code, a.name, a.days);
+    setCodeOpen(false);
+    setCodeInput('');
+  };
 
   const pickupAt = `${date}T${time}:00${TZ}`;
   const returnAt = rental === 'transfer' ? null : `${endDate}T${endTime}:00${TZ}`;
@@ -163,6 +185,7 @@ export default function BookingForm() {
         return_at: returnAt,
         passengers,
         note: note.trim() || null,
+        agent_ref: agent?.code ?? null,
       });
       router.push(`/payment/${booking.code}`);
     } catch (e) {
@@ -340,6 +363,25 @@ export default function BookingForm() {
           <div>
             <label className="lbl" htmlFor="note">หมายเหตุ (ไม่บังคับ)</label>
             <textarea id="note" className="fld ta" value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น เที่ยวบิน TG123, ต้องการคาร์ซีทเด็ก, จุดแวะระหว่างทาง" rows={3} />
+          </div>
+
+          <div className="agent-ref">
+            {agent ? (
+              <div className="ref-pill">
+                <span>แนะนำโดย <b>{agent.name}</b> · {agent.code}</span>
+                <button type="button" onClick={() => { setAgent(null); clearAgentRef(); }} aria-label="นำโค้ด agent ออก">×</button>
+              </div>
+            ) : codeOpen ? (
+              <div className="ref-entry">
+                <div className="fld">
+                  <input id="agent-code" value={codeInput} onChange={(e) => setCodeInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), applyCode())} placeholder="เช่น AG-0012" aria-label="โค้ด Agent" autoCapitalize="characters" />
+                </div>
+                <button type="button" className="btn g btn-sm" onClick={applyCode}>ใช้โค้ด</button>
+              </div>
+            ) : (
+              <button type="button" className="linklike" onClick={() => setCodeOpen(true)}>มีโค้ด Agent?</button>
+            )}
+            {codeMsg && <p className="err">{codeMsg}</p>}
           </div>
 
           {selected && quote && (

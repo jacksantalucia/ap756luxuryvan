@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/admin/api';
 import { AuthProvider, useAuth } from './auth';
-import { ICal, ICms, IDash, IGrid, IHistory, IKey, ILogout, IMenu, IMoney, IOrders, IServer, IUsers, IWheel, IShield, IExternal, IChat, ISliders, ITicket } from './icons';
+import { ICal, ICms, IDash, IGrid, IHistory, IKey, ILogout, IMenu, IMoney, IOrders, IServer, IUsers, IWheel, IShield, IExternal, IChat, ISliders, ITicket, IHandshake, IPercent } from './icons';
 import { Loading, ToastProvider } from './ui';
 
 interface NavItem {
@@ -15,7 +15,7 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   perm: string[];
-  badge?: 'review' | 'unread' | 'tickets';
+  badge?: 'review' | 'unread' | 'tickets' | 'agents' | 'commissions';
 }
 
 const NAV: { title: string; items: NavItem[] }[] = [
@@ -39,6 +39,13 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: ap('/inbox'), label: 'กล่องข้อความรวม', icon: <IChat />, perm: ['omni.view'], badge: 'unread' },
       { href: ap('/tickets'), label: 'Ticket จากแชท', icon: <ITicket />, perm: ['omni.tickets'], badge: 'tickets' },
       { href: ap('/omnichannel'), label: 'แจ้งเตือน / ช่องทาง', icon: <ISliders />, perm: ['omni.view'] },
+    ],
+  },
+  {
+    title: 'Agent',
+    items: [
+      { href: ap('/agents'), label: 'Agents', icon: <IHandshake />, perm: ['agents.view'], badge: 'agents' },
+      { href: ap('/commissions'), label: 'ค่าคอมมิชชั่น', icon: <IPercent />, perm: ['agents.view'], badge: 'commissions' },
     ],
   },
   {
@@ -68,6 +75,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/inbox/, 'กล่องข้อความรวม'],
   [/^\/omnichannel/, 'Omnichannel'],
   [/^\/tickets/, 'Ticket จากแชท'],
+  [/^\/agents/, 'Agents'],
+  [/^\/commissions/, 'ค่าคอมมิชชั่น'],
   [/^\/approvals/, 'อนุมัติ OT / ค่าใช้จ่าย'],
   [/^\/drivers/, 'คนขับรถ'],
   [/^\/finance/, 'การเงิน / บัญชี'],
@@ -125,6 +134,16 @@ function Frame({ children }: { children: ReactNode }) {
     };
   }, [session, can, path]);
 
+  // Agent Program badges: applications to review and commissions ready to approve.
+  const [agentBadges, setAgentBadges] = useState<{ pending_agents: number; ready_commissions: number } | null>(null);
+  useEffect(() => {
+    if (!session || !can('agents.view')) return;
+    const load = () => api.get<{ pending_agents: number; ready_commissions: number }>('/agents/summary').then(setAgentBadges).catch(() => {});
+    load();
+    window.addEventListener('agents:refresh', load);
+    return () => window.removeEventListener('agents:refresh', load);
+  }, [session, can, path]);
+
   if (!session) return <Loading label="กำลังตรวจสอบสิทธิ์…" />;
 
   const isOn = (href: string) => (href === ap() ? path === ap() : path === href || path.startsWith(href + '/')) && !(href === ap('/it') && path !== ap('/it'));
@@ -156,6 +175,8 @@ function Frame({ children }: { children: ReactNode }) {
                     {i.badge === 'review' && reviewCount ? <span className="count" title="รอยืนยันราคา">{reviewCount}</span> : null}
                     {i.badge === 'unread' && unread ? <span className="count" title="ข้อความยังไม่ได้อ่าน">{unread}</span> : null}
                     {i.badge === 'tickets' && tickets ? <span className="count" title="Ticket ที่ยังไม่เสร็จ">{tickets}</span> : null}
+                    {i.badge === 'agents' && agentBadges?.pending_agents ? <span className="count" title="ใบสมัครรออนุมัติ">{agentBadges.pending_agents}</span> : null}
+                    {i.badge === 'commissions' && agentBadges?.ready_commissions ? <span className="count" title="ค่าคอมพร้อมอนุมัติ">{agentBadges.ready_commissions}</span> : null}
                   </Link>
                 ))}
               </div>

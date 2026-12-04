@@ -56,7 +56,7 @@ class OrderController extends Controller
 
     public function show(Booking $booking)
     {
-        $booking->load(['vehicle', 'driver', 'customer', 'payments', 'confirmer', 'tripEvents', 'media']);
+        $booking->load(['vehicle', 'driver', 'customer', 'payments', 'confirmer', 'tripEvents', 'media', 'agent', 'agentCommission']);
         $history = \App\Models\ActivityLog::with('user:id,name')->where('subject_type', 'Booking')->where('subject_id', $booking->id)->latest('created_at')->limit(50)->get()
             ->map(fn ($l) => ['at' => $l->created_at?->toIso8601String(), 'user' => $l->user?->name, 'action' => $l->action, 'description' => $l->description]);
 

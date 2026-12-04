@@ -150,22 +150,32 @@ class DriverPortalTest extends TestCase
         $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'started'])->assertStatus(422); // not accepted yet
         $api()->postJson("/api/driver/jobs/{$job->code}/respond", ['accept' => true])->assertOk();
         $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'arrived'])->assertStatus(422); // skipped a step
-        foreach (['started', 'arrived'] as $s) {
-            $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => $s, 'lat' => 13.74, 'lng' => 100.53])->assertOk();
-        }
-        // Pick-up needs the odometer; the customer's signature is optional.
-        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'picked_up'])->assertStatus(422)->assertJsonPath('message', 'กรุณาใส่เลขไมล์ปัจจุบัน');
-        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'picked_up', 'odometer' => 48215])->assertOk();
-        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off'])->assertStatus(422); // odometer required
-        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off', 'odometer' => 48100])->assertStatus(422); // lower than start
-        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off', 'odometer' => 48362])->assertOk();
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'started', 'lat' => 13.74, 'lng' => 100.53])->assertOk();
+        // Every step needs its photos first (no odometer, no signature).
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'arrived'])->assertStatus(422)->assertJsonPath('message', 'กรุณาถ่ายรูปก่อน: เกจน้ำมัน, จุดรับ (ถึงจุดรับ)');
+        $this->photos($token, $job, ['fuel', 'arrival']);
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'arrived'])->assertOk();
+        $this->photos($token, $job, ['pickup', 'luggage']);
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'picked_up'])->assertOk();
+        $this->photos($token, $job, ['dropoff', 'destination']); // the stopover photo is optional
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off'])->assertOk();
+        $this->photos($token, $job, ['closing']);
         $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'closed'])->assertOk()->assertJsonPath('trip_status', 'closed');
 
         $job->refresh();
         $this->assertSame(Booking::STATUS_COMPLETED, $job->status);
-        $this->assertSame(48215, $job->odometer_start);
-        $this->assertSame(48362, $job->odometer_end);
+        $this->assertNull($job->odometer_start);
+        $this->assertNull($job->odometer_end);
         $this->assertSame(5, $job->tripEvents()->count());
+        $this->assertSame(7, $job->media()->count());
+    }
+
+    /** Uploads one photo of each kind for the job's current step. */
+    private function photos(string $token, Booking $job, array $kinds): void
+    {
+        foreach ($kinds as $k) {
+            $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => $k, 'file' => UploadedFile::fake()->image("{$k}.jpg", 400, 300)], ['Accept' => 'application/json'])->assertCreated();
+        }
     }
 
     public function test_media_upload_accepts_images_only_and_is_private(): void
@@ -174,9 +184,14 @@ class DriverPortalTest extends TestCase
         $job = $this->booking();
         app(JobOffers::class)->offer($job, $driver);
         $this->asDriver($token)->postJson("/api/driver/jobs/{$job->code}/respond", ['accept' => true]);
+        $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'fuel', 'file' => UploadedFile::fake()->image('fuel.jpg')], ['Accept' => 'application/json'])->assertStatus(422); // not started
+        $this->asDriver($token)->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'started'])->assertOk();
 
-        $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'cabin', 'file' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertStatus(422);
-        $ok = $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'cabin', 'file' => UploadedFile::fake()->image('cabin.jpg', 800, 600), 'lat' => 13.7, 'lng' => 100.5], ['Accept' => 'application/json'])->assertCreated();
+        $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'fuel', 'file' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertStatus(422);
+        $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'closing', 'file' => UploadedFile::fake()->image('c.jpg')], ['Accept' => 'application/json'])->assertStatus(422); // later step
+        $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'fuel', 'file' => UploadedFile::fake()->image('old.jpg')], ['Accept' => 'application/json'])->assertCreated();
+        $ok = $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'fuel', 'file' => UploadedFile::fake()->image('fuel.jpg', 800, 600), 'lat' => 13.7, 'lng' => 100.5], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertSame(1, $job->media()->count()); // the retake replaced the first photo
         $id = $ok->json('id');
         $this->asDriver($token)->get("/api/driver/media/{$id}")->assertOk();
         // Without the driver's cookie the file is not served.
@@ -189,21 +204,32 @@ class DriverPortalTest extends TestCase
         $this->asAdmin($admin)->get("/api/admin/orders/{$job->code}/media/{$id}")->assertOk();
     }
 
-    public function test_clock_out_calculates_ot_and_allowance_and_approval_creates_expense(): void
+    public function test_work_time_runs_from_pickup_time_to_closing_and_ot_after_10_hours(): void
     {
         [$driver, $token] = $this->driverWithAccount();
-        $this->booking(['driver_id' => $driver->id, 'driver_response' => 'accepted', 'pickup_at' => now()->setTime(12, 0)]); // 147 km → allowance
-        WorkDay::create(['driver_id' => $driver->id, 'work_date' => now()->toDateString(), 'clock_in' => now()->subMinutes(11 * 60 + 20)]);
+        $this->travelTo(now('Asia/Bangkok')->setTime(21, 0));
+        // Customer pick-up at 09:40; the driver closes the job at 21:00 → 11:20 worked.
+        $job = $this->booking(['driver_id' => $driver->id, 'driver_response' => 'accepted', 'pickup_at' => now()->setTime(9, 40)]); // 147 km → allowance
+        $this->asDriver($token)->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'started'])->assertOk();
+        $day = WorkDay::first();
+        $this->assertTrue($day->clock_in->eq($job->pickup_at)); // starts at the pick-up time, not when the driver set off
+        $this->assertNull($day->clock_out);
+        $this->assertSame('open', $day->status);
 
-        $res = $this->asDriver($token)->postJson('/api/driver/time/clock-out')->assertOk();
-        $this->assertSame(80, $res->json('today.ot_minutes'));         // 11:20 worked − 10:00 regular
-        $this->assertSame(200, $res->json('today.ot_amount'));         // 1.33 h × ฿150
+        $job->update(['trip_status' => 'dropped_off']);
+        $this->photos($token, $job, ['closing']);
+        $this->asDriver($token)->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'closed'])->assertOk();
+
+        $res = $this->asDriver($token)->getJson('/api/driver/time')->assertOk();
+        $this->assertSame(600, $res->json('today.regular_minutes')); // first 10 hours
+        $this->assertSame(80, $res->json('today.ot_minutes'));       // 11:20 − 10:00
+        $this->assertSame(200, $res->json('today.ot_amount'));       // 1.33 h × ฿150
         $this->assertSame(200, $res->json('today.allowance'));
         $this->assertSame('pending', $res->json('today.status'));
+        $this->asDriver($token)->postJson('/api/driver/time/clock-out')->assertNotFound(); // no manual clocking any more
 
         $this->flushHeaders();
         $admin = $this->adminToken('manager');
-        $day = WorkDay::first();
         $this->asAdmin($admin)->postJson("/api/admin/work-days/{$day->id}/review", ['decision' => 'approved'])->assertOk();
         $this->assertDatabaseHas('expenses', ['category' => 'salary', 'amount' => 400, 'driver_id' => $driver->id, 'status' => 'approved']);
     }

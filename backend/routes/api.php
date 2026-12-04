@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AgentController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\MapController;
 use App\Http\Controllers\Api\PaymentController;
@@ -25,6 +26,11 @@ Route::post('/payments/{payment}/mock-complete', [PaymentController::class, 'moc
 Route::post('/webhooks/beam', [WebhookController::class, 'beam']);
 
 Route::get('/site', [SiteController::class, 'show']);
+
+// Agent Program: application form and referral-code check.
+Route::get('/agents/program', [AgentController::class, 'program']);
+Route::post('/agents/apply', [AgentController::class, 'apply'])->middleware('throttle:5,1');
+Route::get('/agents/ref/{code}', [AgentController::class, 'ref'])->middleware('throttle:30,1');
 
 // Back office (staff only). The prefix is secret in production (ADMIN_API_PREFIX).
 Route::prefix(config('rbac.api_prefix'))->group(base_path('routes/admin.php'));

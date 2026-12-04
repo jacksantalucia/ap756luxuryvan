@@ -63,6 +63,28 @@ class Booking extends Model
         };
         static::created(fn (Booking $b) => $notify($b, true));
         static::updated(fn (Booking $b) => $notify($b, false));
+
+        // Agent Program: keep the referral commission in step with payments and the booking status.
+        static::updated(function (Booking $b) {
+            if (! $b->wasChanged(['status', 'paid_amount', 'agent_id']) || ! ($b->agent_id || $b->getOriginal('agent_id'))) {
+                return;
+            }
+            try {
+                \Illuminate\Support\Facades\DB::transaction(fn () => app(\App\Services\AgentCommissions::class)->sync($b));
+            } catch (\Throwable $e) {
+                report($e); // never fail a payment or status change because of a commission
+            }
+        });
+    }
+
+    public function agent(): BelongsTo
+    {
+        return $this->belongsTo(Agent::class);
+    }
+
+    public function agentCommission(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(AgentCommission::class);
     }
 
     public function vehicle(): BelongsTo
@@ -179,6 +201,8 @@ class Booking extends Model
             'total' => $this->total(),
             'paid_amount' => (int) $this->paid_amount,
             'outstanding' => $this->outstandingAmount(),
+            'source' => $this->source,
+            'agent_id' => $this->agent_id,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
 
@@ -200,6 +224,14 @@ class Booking extends Model
                 'admin_note' => $this->admin_note,
                 'cancel_reason' => $this->cancel_reason,
                 'assigned_at' => $this->assigned_at?->toIso8601String(),
+                'agent' => $this->agent_id && $this->rel('agent') ? [
+                    'id' => $this->agent->id,
+                    'code' => $this->agent->code,
+                    'name' => $this->agent->name,
+                    'status' => $this->agent->status,
+                    'rate' => $this->agent_rate !== null ? (float) $this->agent_rate : null,
+                    'commission' => $this->rel('agentCommission')?->toAdminArray(),
+                ] : null,
                 'odometer_start' => $this->odometer_start,
                 'odometer_end' => $this->odometer_end,
                 'trip_events' => $this->relationLoaded('tripEvents') ? $this->tripEvents->map(fn (TripEvent $e) => [

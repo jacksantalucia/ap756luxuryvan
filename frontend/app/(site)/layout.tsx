@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Prompt } from 'next/font/google';
+import { AgentRefCapture } from '@/components/AgentRefCapture';
 import { NavTracker } from '@/components/BackButton';
 import { ContactFab } from '@/components/ContactLinks';
 import { Header, TabBar } from '@/components/Nav';
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <SiteProvider contact={content.contact}>
           <NavTracker />
+          <AgentRefCapture />
           <Header />
           <main className="main">{children}</main>
           <ContactFab />

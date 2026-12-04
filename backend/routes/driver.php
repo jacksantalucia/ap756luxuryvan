@@ -28,5 +28,4 @@ Route::middleware('driver')->group(function () {
     Route::post('/expenses', [PortalController::class, 'storeExpense'])->middleware('throttle:30,1');
 
     Route::get('/time', [PortalController::class, 'time']);
-    Route::post('/time/clock-{action}', [PortalController::class, 'clock'])->whereIn('action', ['in', 'out']);
 });

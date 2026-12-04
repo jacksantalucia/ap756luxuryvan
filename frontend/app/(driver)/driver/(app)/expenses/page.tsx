@@ -12,7 +12,6 @@ type Data = {
   count: number;
   pending: number;
   items: { id: number; category: string; label: string; description: string; amount: number; liters: number | null; booking_code: string | null; status: string; reject_reason: string | null; has_receipt: boolean; time: string }[];
-  last_fuel: { odometer: number; liters: number } | null;
   jobs: { code: string; label: string }[];
 };
 
@@ -32,7 +31,6 @@ export default function ExpensesPage() {
   const [job, setJob] = useState('');
   const [amount, setAmount] = useState('');
   const [liters, setLiters] = useState('');
-  const [odo, setOdo] = useState('');
   const [note, setNote] = useState('');
   const [receipt, setReceipt] = useState<{ blob: Blob; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,7 +41,6 @@ export default function ExpensesPage() {
     load().catch(() => {});
   }, [load]);
 
-  const kmPerL = cat === 'fuel' && data?.last_fuel && odo && liters ? (Number(odo.replace(/\D/g, '')) - data.last_fuel.odometer) / Number(liters) : null;
 
   const pickReceipt = async (f: File) => {
     try {
@@ -62,14 +59,12 @@ export default function ExpensesPage() {
       fd.append('category', cat);
       fd.append('amount', String(Number(amount.replace(/\D/g, ''))));
       if (cat === 'fuel') fd.append('liters', liters);
-      if (odo) fd.append('odometer', String(Number(odo.replace(/\D/g, ''))));
       if (job) fd.append('booking_code', job);
       if (note.trim()) fd.append('description', note.trim());
       if (receipt) fd.append('receipt', receipt.blob, 'receipt.jpg');
       setData(await dfetch<Data>('/expenses', { method: 'POST', body: fd }));
       setAmount('');
       setLiters('');
-      setOdo('');
       setNote('');
       setReceipt(null);
       toast('บันทึกแล้ว · รอแอดมินอนุมัติ');
@@ -131,21 +126,6 @@ export default function ExpensesPage() {
               </div>
             )}
           </div>
-          {cat === 'fuel' && (
-            <>
-              <div className="fld">
-                <label htmlFor="odo">เลขไมล์ตอนเติม</label>
-                <input id="odo" className="inp num" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value.replace(/[^\d,]/g, ''))} placeholder={data?.last_fuel ? `ครั้งก่อน ${data.last_fuel.odometer.toLocaleString('th-TH')}` : 'เช่น 48215'} />
-              </div>
-              <div className="hint">
-                {kmPerL && kmPerL > 0 && kmPerL < 40
-                  ? `เลขไมล์ ${Number(odo.replace(/\D/g, '')).toLocaleString('th-TH')} · เฉลี่ย ${kmPerL.toFixed(1)} กม./ลิตร จากการเติมครั้งก่อน`
-                  : data?.last_fuel
-                    ? `เติมครั้งก่อนที่เลขไมล์ ${data.last_fuel.odometer.toLocaleString('th-TH')} · ใส่เลขไมล์เพื่อดูอัตราสิ้นเปลือง`
-                    : 'ใส่เลขไมล์ทุกครั้งที่เติม เพื่อคำนวณอัตราสิ้นเปลือง'}
-              </div>
-            </>
-          )}
           {cat === 'other' && (
             <div className="fld"><label htmlFor="note">รายละเอียด</label><input id="note" className="inp" value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ค่าล้างรถ" maxLength={120} /></div>
           )}

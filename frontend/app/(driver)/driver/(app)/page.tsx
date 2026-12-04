@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dapi, durationText, tDate, type JobCard } from '@/lib/driver/api';
 import Van3D from '@/components/Van3D';
+import { vehicleThumb } from '@/lib/fleet';
 import { useToast } from '@/components/driver/Shell';
 import { IBell, IUser, IVan, IX } from '@/components/driver/icons';
 
@@ -115,22 +116,7 @@ export default function JobsPage() {
       </header>
 
       <div className="pad stack">
-        <div className="card vehicle-card lift">
-          <div className="vehicle-pic">
-            {data.vehicle_today.slug ? (
-              <Van3D key={data.vehicle_today.slug} slug={data.vehicle_today.slug} body={data.vehicle_today.body_style} color={data.vehicle_today.color ?? '#f2f2f5'} height={74} autoRotate={false} interactive={false} hint={false} initialAngle={-28} />
-            ) : (
-              <IVan size={34} />
-            )}
-          </div>
-          <div className="grow">
-            <div className="sm mut">รถที่ใช้วันนี้</div>
-            <div className="b" style={{ fontSize: 17, lineHeight: 1.3 }}>
-              {data.vehicle_today.plate_no ?? 'ยังไม่ระบุทะเบียน'} · {data.vehicle_today.vehicle?.replace(/^(Toyota|Mercedes-Benz) /, '') ?? '-'}
-            </div>
-          </div>
-          <button className="linkbtn" onClick={() => setVehicleOpen(true)}>เปลี่ยนรถ</button>
-        </div>
+        <VehicleToday v={data.vehicle_today} onChange={() => setVehicleOpen(true)} />
 
         {data.offers.map((o) => (
           <div className="offer-wrap" key={o.code} ref={offersRef}>
@@ -216,6 +202,42 @@ export default function JobsPage() {
 
       {vehicleOpen && <VehicleSheet data={data} onClose={() => setVehicleOpen(false)} onSaved={(d) => { setData(d); setVehicleOpen(false); toast('เปลี่ยนรถวันนี้แล้ว'); }} />}
     </>
+  );
+}
+
+/** "Today's vehicle" hero card: real photo (or the 3D model), model name and a licence-plate badge. */
+function VehicleToday({ v, onChange }: { v: Home['vehicle_today']; onChange: () => void }) {
+  const photo = vehicleThumb(v.slug);
+  const m = v.vehicle?.match(/^(Toyota|Mercedes-Benz)\s+(.*)$/);
+  const brand = m ? m[1] : null;
+  const model = m ? m[2] : v.vehicle;
+  return (
+    <section className="card vehicle-card lift" aria-label="รถที่ใช้วันนี้">
+      <div className="vc-info">
+        <span className="vc-eyebrow"><IVan size={15} /> รถที่ใช้วันนี้</span>
+        <div className="vc-model">{model ?? 'ยังไม่ได้เลือกรถ'}</div>
+        {brand && <div className="vc-brand">{brand}</div>}
+        <div className="vc-actions">
+          {v.plate_no ? (
+            <span className="vc-plate" aria-label={`ทะเบียน ${v.plate_no}`}>{v.plate_no}</span>
+          ) : (
+            <span className="vc-plate empty">ยังไม่ระบุทะเบียน</span>
+          )}
+          <button className="vc-change" onClick={onChange}>เปลี่ยนรถ</button>
+        </div>
+      </div>
+      <div className="vc-photo" aria-hidden="true">
+        <i className="vc-glow" />
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photo} alt="" />
+        ) : v.slug ? (
+          <Van3D key={v.slug} slug={v.slug} body={v.body_style} color={v.color ?? '#f2f2f5'} height={110} autoRotate={false} interactive={false} hint={false} initialAngle={-28} />
+        ) : (
+          <IVan size={44} />
+        )}
+      </div>
+    </section>
   );
 }
 

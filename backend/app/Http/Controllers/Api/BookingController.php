@@ -13,6 +13,9 @@ class BookingController extends Controller
     public function store(StoreBookingRequest $request, BookingCreator $creator)
     {
         $booking = $creator->create($request->validated(), ['source' => 'web']);
+        if (filled($request->validated('agent_ref'))) {
+            app(\App\Services\AgentCommissions::class)->attach($booking, $request->validated('agent_ref'));
+        }
 
         return (new BookingResource($booking->load('vehicle', 'payments')))
             ->response()

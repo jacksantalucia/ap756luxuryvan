@@ -1,10 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { dapi, dfetch, getPosition, STEP_ORDER, tTime, type JobDetail, type TripStatus } from '@/lib/driver/api';
 import { preparePhoto } from '@/components/driver/media';
-import SignaturePad, { type SignatureHandle } from '@/components/driver/SignaturePad';
 import { useToast } from '@/components/driver/Shell';
 import { IBack, ICamera, ICheck, IVan, IX } from '@/components/driver/icons';
 
@@ -14,11 +13,13 @@ const STEPS: { key: TripStatus; label: string; cta: string }[] = [
   { key: 'dropped_off', label: 'ส่งถึงปลายทาง', cta: 'ยืนยัน ส่งถึงปลายทางแล้ว' },
   { key: 'closed', label: 'ปิดงาน', cta: 'ปิดงาน' },
 ];
-const PHOTO_SLOTS = [
-  { kind: 'cabin', label: 'ห้องโดยสาร' },
-  { kind: 'luggage', label: 'กระเป๋า' },
-  { kind: 'dropoff', label: 'จุดส่ง' },
-];
+/** Photos to take before confirming each step (same list as TripMedia::STEP_PHOTOS on the server). */
+const STEP_PHOTOS: Record<string, { kind: string; label: string; optional?: boolean }[]> = {
+  arrived: [{ kind: 'fuel', label: 'เกจน้ำมัน' }, { kind: 'arrival', label: 'จุดรับ' }],
+  picked_up: [{ kind: 'pickup', label: 'จุดรับ' }, { kind: 'luggage', label: 'กระเป๋า' }],
+  dropped_off: [{ kind: 'dropoff', label: 'จุดดรอป' }, { kind: 'stopover', label: 'จุดแวะส่ง', optional: true }, { kind: 'destination', label: 'จุดส่ง' }],
+  closed: [{ kind: 'closing', label: 'รูปปิดงาน' }],
+};
 
 export default function StatusPage({ params }: { params: { code: string } }) {
   const code = decodeURIComponent(params.code);
@@ -28,9 +29,6 @@ export default function StatusPage({ params }: { params: { code: string } }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
-  const [odo, setOdo] = useState('');
-  const [signed, setSigned] = useState(false);
-  const sig = useRef<SignatureHandle>(null);
 
   const load = useCallback(() => dapi.get<JobDetail>(`/jobs/${code}`).then((j) => { setJob(j); return j; }).catch((e) => { setError(e.message); return null; }), [code]);
   useEffect(() => {
@@ -45,27 +43,25 @@ export default function StatusPage({ params }: { params: { code: string } }) {
   const nextStep = STEPS.find((s) => s.key === nextKey);
   const doneCount = Math.max(0, idx); // arrived=1 … closed=4
   const eventAt = (k: TripStatus) => job.events.find((e) => e.status === k)?.at;
-  const photos = job.media.filter((m) => m.kind !== 'signature');
-  const signature = job.media.find((m) => m.kind === 'signature');
-  const needsOdo = nextKey === 'picked_up' || nextKey === 'dropped_off';
+  const slots = (job.trip_status && nextKey && STEP_PHOTOS[nextKey]) || [];
+  const missing = slots.filter((sl) => !sl.optional && !job.media.some((m) => m.kind === sl.kind));
+  // Photos of steps already confirmed, shown read-only below.
+  const doneKinds = STEPS.slice(0, doneCount).flatMap((s) => STEP_PHOTOS[s.key].map((sl) => sl.kind));
+  const earlier = job.media.filter((m) => doneKinds.includes(m.kind));
 
-  const upload = async (kind: string, label: string, file: File | Blob, prepared = false) => {
+  const upload = async (kind: string, label: string, file: File) => {
     setUploading(kind);
     try {
       const fd = new FormData();
       fd.append('kind', kind);
-      if (prepared) {
-        fd.append('file', file, `${kind}.png`);
-      } else {
-        const p = await preparePhoto(file as File, `${job.code} · ${label}`);
-        fd.append('file', p.blob, `${kind}.jpg`);
-        if (p.lat !== null) fd.append('lat', String(p.lat));
-        if (p.lng !== null) fd.append('lng', String(p.lng));
-        fd.append('taken_at', p.takenAt);
-      }
+      const p = await preparePhoto(file, `${job.code} · ${label}`);
+      fd.append('file', p.blob, `${kind}.jpg`);
+      if (p.lat !== null) fd.append('lat', String(p.lat));
+      if (p.lng !== null) fd.append('lng', String(p.lng));
+      fd.append('taken_at', p.takenAt);
       await dfetch(`/jobs/${code}/media`, { method: 'POST', body: fd });
       await load();
-      toast(kind === 'signature' ? 'บันทึกลายเซ็นแล้ว' : 'แนบรูปแล้ว');
+      toast('แนบรูปแล้ว');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'อัปโหลดไม่สำเร็จ', true);
     } finally {
@@ -84,23 +80,14 @@ export default function StatusPage({ params }: { params: { code: string } }) {
 
   const confirm = async () => {
     if (!nextKey) return;
-    // Same rule as the server: odometer at pick-up and drop-off (the customer's signature is optional).
-    if (needsOdo && !odo.replace(/\D/g, '')) {
-      toast('กรุณาใส่เลขไมล์ปัจจุบัน', true);
+    if (missing.length) {
+      toast(`กรุณาถ่ายรูปก่อน: ${missing.map((m) => m.label).join(', ')}`, true);
       return;
     }
     setBusy(true);
     try {
-      // A drawn signature is saved together with the step.
-      if (signed && sig.current && !sig.current.isEmpty()) {
-        const blob = await sig.current.toBlob();
-        if (blob) await upload('signature', 'ลายเซ็น', blob, true);
-        sig.current.clear();
-        setSigned(false);
-      }
       const pos = await getPosition();
-      await dapi.post(`/jobs/${code}/status`, { status: nextKey, ...(pos ?? {}), ...(odo ? { odometer: Number(odo.replace(/\D/g, '')) } : {}) });
-      setOdo('');
+      await dapi.post(`/jobs/${code}/status`, { status: nextKey, ...(pos ?? {}) });
       const j = await load();
       toast(nextKey === 'closed' ? 'ปิดงานเรียบร้อย ขอบคุณครับ' : `${nextStep?.label} ✓`);
       if (j?.trip_status === 'closed') setTimeout(() => router.push('/driver'), 1200);
@@ -161,69 +148,67 @@ export default function StatusPage({ params }: { params: { code: string } }) {
           </div>
         )}
 
-        <section className="card card-pad">
-          <div className="row between"><h2 style={{ fontSize: 19 }}>รูปถ่ายหลักฐาน</h2><span className="mut">{photos.length} / 3 รูป</span></div>
-          <div className="photos">
-            {PHOTO_SLOTS.map((slot) => {
-              const m = photos.find((p) => p.kind === slot.kind);
-              return m ? (
-                <div className="photo" key={slot.kind}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={m.url} alt={m.label} />
-                  {job.trip_status !== 'closed' && <button className="x" onClick={() => removePhoto(m.id)} aria-label={`ลบรูป${m.label}`}><IX size={16} /></button>}
-                </div>
-              ) : (
-                <label className="slot" key={slot.kind}>
-                  {uploading === slot.kind ? <span className="spinner dark" /> : <ICamera size={28} />}
-                  <span>{slot.label}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    disabled={!!uploading || job.driver_response !== 'accepted' || job.trip_status === 'closed'}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (f) upload(slot.kind, slot.label, f);
-                    }}
-                    aria-label={`ถ่ายรูป${slot.label}`}
-                  />
-                </label>
-              );
-            })}
-          </div>
-          <p className="sm mut" style={{ marginTop: 10 }}>ระบบแนบเวลาและพิกัด GPS ลงในรูปอัตโนมัติ</p>
-        </section>
-
-        <section className="card card-pad">
-          <div className="row between">
-            <h2 style={{ fontSize: 19 }}>ลายเซ็นลูกค้า</h2>
-            {signed ? <button className="linkbtn" onClick={() => sig.current?.clear()}>ล้าง</button> : signature ? <span className="tag green">เซ็นแล้ว {tTime(signature.taken_at)}</span> : null}
-          </div>
-          {signature && !signed && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={signature.url} alt="ลายเซ็นลูกค้า" style={{ width: '100%', height: 120, objectFit: 'contain', marginTop: 10, background: '#fafafa', borderRadius: 14 }} />
-          )}
-          {job.trip_status !== 'closed' && <SignaturePad ref={sig} onChange={(empty) => setSigned(!empty)} />}
-        </section>
-
-        {needsOdo && (
-          <section className="card card-pad row between">
-            <div className="row"><IVan className="red" /> <span>เลขไมล์ปัจจุบัน</span></div>
-            <input className="inp inp-right num" inputMode="numeric" placeholder={job.odometer_start ? String(job.odometer_start) : '0'} value={odo} onChange={(e) => setOdo(e.target.value.replace(/[^\d,]/g, ''))} aria-label="เลขไมล์ปัจจุบัน" />
+        {slots.length > 0 && (
+          <section className="card card-pad">
+            <div className="row between">
+              <h2 style={{ fontSize: 19 }}>รูปถ่าย · {nextStep?.label}</h2>
+              <span className="mut">{slots.filter((sl) => job.media.some((m) => m.kind === sl.kind)).length} / {slots.length} รูป</span>
+            </div>
+            <div className="photos">
+              {slots.map((slot) => {
+                const m = job.media.find((p) => p.kind === slot.kind);
+                return m ? (
+                  <div className="photo" key={slot.kind}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={m.url} alt={m.label} />
+                    <button className="x" onClick={() => removePhoto(m.id)} aria-label={`ลบรูป${slot.label}`}><IX size={16} /></button>
+                  </div>
+                ) : (
+                  <label className="slot" key={slot.kind}>
+                    {uploading === slot.kind ? <span className="spinner dark" /> : <ICamera size={28} />}
+                    <span>{slot.label}</span>
+                    {slot.optional && <span className="xs mut">(ถ้ามี)</span>}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      disabled={!!uploading}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) upload(slot.kind, slot.label, f);
+                      }}
+                      aria-label={`ถ่ายรูป${slot.label}`}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+            <p className="sm mut" style={{ marginTop: 10 }}>
+              {missing.length ? `ถ่ายให้ครบก่อนกดยืนยัน: ${missing.map((m) => m.label).join(', ')}` : 'ครบแล้ว กดยืนยันด้านล่างได้เลย'} · ระบบแนบเวลาและพิกัด GPS ลงในรูปอัตโนมัติ
+            </p>
           </section>
         )}
-        {(job.odometer_start || job.odometer_end) && (
-          <div className="sm mut">
-            เลขไมล์: เริ่ม {job.odometer_start?.toLocaleString('th-TH') ?? '–'} · สิ้นสุด {job.odometer_end?.toLocaleString('th-TH') ?? '–'}
-            {job.odometer_start && job.odometer_end ? ` · ระยะจริง ${(job.odometer_end - job.odometer_start).toLocaleString('th-TH')} กม.` : ''}
-          </div>
+
+        {earlier.length > 0 && (
+          <section className="card card-pad">
+            <h2 style={{ fontSize: 19 }}>รูปที่ถ่ายแล้ว</h2>
+            <div className="photos">
+              {earlier.map((m) => (
+                <div className="photo" key={m.id} title={`${m.label} · ${tTime(m.taken_at)}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={m.url} alt={m.label} />
+                </div>
+              ))}
+            </div>
+          </section>
         )}
+
       </div>
 
       {job.trip_status && job.trip_status !== 'closed' && nextStep && (
         <div className="sticky-cta">
-          <button className="btn block lg" disabled={busy || !!uploading} onClick={confirm}>{busy ? <span className="spinner" /> : nextStep.cta}</button>
+          <button className="btn block lg" disabled={busy || !!uploading || missing.length > 0} onClick={confirm}>{busy ? <span className="spinner" /> : nextStep.cta}</button>
         </div>
       )}
       {job.trip_status === 'closed' && (

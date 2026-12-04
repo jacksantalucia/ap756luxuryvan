@@ -147,6 +147,8 @@ function OrderView({ code }: { code: string }) {
 
           <TripProgress order={o} />
 
+          {(o.agent || can('agents.manage')) && <AgentCard order={o} canEdit={can('agents.manage')} onSaved={(d) => setData(d)} />}
+
           <section className="card">
             <div className="card-h"><h3>ประวัติการดำเนินการ</h3></div>
             <div className="card-b timeline">
@@ -367,7 +369,7 @@ const RESPONSE: Record<string, [string, string]> = {
   expired: ['ไม่ตอบรับภายในเวลา · รอมอบหมายใหม่', 'red'],
 };
 
-/** What the driver recorded in the Driver Portal: response, steps, photos, signature, odometer. */
+/** What the driver recorded in the Driver Portal: response, steps and photos (older trips may also have a signature or odometer). */
 function TripProgress({ order: o }: { order: OrderDetail }) {
   const [zoom, setZoom] = useState<{ url: string; label: string } | null>(null);
   const media = o.media ?? [];
@@ -419,6 +421,71 @@ function TripProgress({ order: o }: { order: OrderDetail }) {
           <img src={zoom.url} alt={zoom.label} style={{ width: '100%', borderRadius: 12, background: '#fafafa' }} />
         </Modal>
       )}
+    </section>
+  );
+}
+/** Agent Program: who referred the booking and the commission status. Staff with agents.manage can attach or remove an agent. */
+function AgentCard({ order: o, canEdit, onSaved }: { order: OrderDetail; canEdit: boolean; onSaved: (d: Detail) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [options, setOptions] = useState<{ id: number; code: string; name: string; rate: number }[] | null>(null);
+  const [pick, setPick] = useState<string>(o.agent ? String(o.agent.id) : '');
+  const { busy, run } = useAction();
+  const c = o.agent?.commission ?? null;
+  const locked = c?.status === 'paid';
+
+  const open = () => {
+    setEditing(true);
+    if (!options) api.get<{ agents: { id: number; code: string; name: string; rate: number }[] }>('/agents/options').then((r) => setOptions(r.agents)).catch(() => setOptions([]));
+  };
+  const save = () =>
+    run(async () => {
+      onSaved(await api.put<Detail>(`/orders/${o.code}/agent`, { agent_id: pick ? Number(pick) : null }));
+      setEditing(false);
+      window.dispatchEvent(new Event('agents:refresh'));
+    }, pick ? 'ผูก agent แล้ว' : 'นำ agent ออกแล้ว').catch(() => {});
+
+  return (
+    <section className="card">
+      <div className="card-h">
+        <h3>Agent</h3>
+        {canEdit && !locked && !editing && <button className="btn sm ghost" onClick={open}>{o.agent ? 'เปลี่ยน / เอาออก' : 'ผูก agent'}</button>}
+      </div>
+      <div className="card-b">
+        {editing ? (
+          <div className="col" style={{ gap: 10 }}>
+            <select className="inp" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="เลือก agent">
+              <option value="">— ไม่มี agent —</option>
+              {options?.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name} ({a.rate}%)</option>)}
+            </select>
+            <p className="xs mut">ใช้อัตราปัจจุบันของ agent · ถ้าลูกค้าจ่ายแล้วจะสร้างหรือปรับค่าคอมให้อัตโนมัติ</p>
+            <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+              <button className="btn sm ghost" onClick={() => setEditing(false)}>ยกเลิก</button>
+              <button className="btn sm" disabled={busy || pick === (o.agent ? String(o.agent.id) : '')} onClick={save}>บันทึก</button>
+            </div>
+          </div>
+        ) : o.agent ? (
+          <dl className="ag-dl">
+            <dt>แนะนำโดย</dt>
+            <dd><Link className="red b" href={ap('/agents')}>{o.agent.name}</Link> {o.agent.code && <code className="ag-code">{o.agent.code}</code>}</dd>
+            <dt>อัตรา ณ ตอนจอง</dt><dd>{o.agent.rate ?? '–'}%</dd>
+            <dt>ค่าคอม</dt>
+            <dd>
+              {c ? (
+                <>
+                  <b className="num">{baht(c.amount)}</b> <Badge tone={c.status === 'paid' ? 'good' : c.status === 'void' ? '' : c.status === 'ready' ? 'info' : 'red'} dot>{c.status_label}</Badge>
+                  <div className="xs mut">จากยอดที่ลูกค้าจ่าย {baht(c.base_amount)}{c.void_reason ? ` · ${c.void_reason}` : ''}</div>
+                </>
+              ) : (
+                <span className="mut">ยังไม่มี · สร้างเมื่อลูกค้าชำระเงิน</span>
+              )}
+            </dd>
+          </dl>
+        ) : (
+          <p className="mut sm">การจองนี้ไม่ได้มาจาก agent</p>
+        )}
+        {locked && <p className="xs mut" style={{ marginTop: 8 }}>ค่าคอมจ่ายแล้ว เปลี่ยน agent ไม่ได้</p>}
+        {!locked && o.agent && !editing && <p className="xs mut" style={{ marginTop: 8 }}>ถ้ายกเลิกการจองนี้ ค่าคอมจะถูกยกเลิกอัตโนมัติ</p>}
+      </div>
     </section>
   );
 }

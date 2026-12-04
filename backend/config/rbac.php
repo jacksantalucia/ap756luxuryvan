@@ -31,6 +31,12 @@ return [
             'omni.manage' => 'ตั้งค่าช่องทาง ข้อความแจ้งเตือน และ AI Chatbot',
             'omni.tickets' => 'ดูและจัดการ Ticket จากแชท (ออเดอร์ใหม่ / ส่งต่อจากบอท)',
         ]],
+        ['key' => 'agents', 'label' => 'Agent / ค่าคอม', 'permissions' => [
+            'agents.view' => 'ดูข้อมูล agent และค่าคอม',
+            'agents.manage' => 'อนุมัติ/ระงับ agent ตั้งอัตราค่าคอม ผูก agent กับการจอง',
+            'commissions.approve' => 'อนุมัติค่าคอม',
+            'commissions.pay' => 'สร้างรอบจ่าย บันทึกการโอน ดูเลขบัญชีเต็ม',
+        ]],
         ['key' => 'cms', 'label' => 'เนื้อหาเว็บไซต์', 'permissions' => [
             'cms.manage' => 'จัดการรถ ราคา เนื้อหา ข้อมูลติดต่อ',
         ]],
@@ -58,10 +64,11 @@ return [
             'dispatch.view', 'dispatch.assign', 'drivers.view', 'drivers.manage', 'cms.manage',
             'finance.view', 'finance.manage', 'finance.export', 'audit.view',
             'omni.view', 'omni.reply', 'omni.manage', 'omni.tickets',
+            'agents.view', 'agents.manage', 'commissions.approve',
         ]],
         'sales' => ['name' => 'ฝ่ายขาย/รับจอง', 'description' => 'ตรวจราคาและดูแลลูกค้า', 'permissions' => [
             'dashboard.view', 'orders.view', 'orders.review', 'orders.manage', 'customers.view', 'customers.manage', 'dispatch.view',
-            'omni.view', 'omni.reply', 'omni.tickets',
+            'omni.view', 'omni.reply', 'omni.tickets', 'agents.view',
         ]],
         'dispatcher' => ['name' => 'ฝ่ายจัดคิวรถ', 'description' => 'จัดคิวและมอบหมายคนขับ', 'permissions' => [
             'dashboard.view', 'orders.view', 'customers.view', 'dispatch.view', 'dispatch.assign', 'drivers.view', 'drivers.manage',
@@ -69,6 +76,7 @@ return [
         ]],
         'accountant' => ['name' => 'ฝ่ายบัญชี', 'description' => 'รายงานการเงิน ภาษี ค่าใช้จ่าย', 'permissions' => [
             'dashboard.view', 'orders.view', 'customers.view', 'finance.view', 'finance.manage', 'finance.export',
+            'agents.view', 'commissions.pay',
         ]],
         'content_editor' => ['name' => 'ผู้ดูแลเนื้อหา', 'description' => 'แก้ไขเนื้อหาเว็บไซต์', 'permissions' => [
             'dashboard.view', 'cms.manage',
