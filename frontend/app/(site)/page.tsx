@@ -125,8 +125,8 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* ROAD TRIP: pinned scroll band through Bangkok → Pattaya → Hua Hin → Chiang Mai */}
-      <ThaiJourney />
+      {/* ROAD TRIP: pinned scroll band through the province scenes chosen in the CMS */}
+      <ThaiJourney stops={content.thai_journey.scenes} />
 
       {/* FLEET */}
       <section id="fleet" className="section container">

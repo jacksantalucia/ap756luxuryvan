@@ -4,12 +4,15 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/admin/api';
 import { baht, fmtDate } from '@/lib/admin/format';
 import type { CmsItem, VehicleRow } from '@/lib/admin/types';
-import { IEdit, IExternal, IPlus, ITrash } from '@/components/admin/icons';
+import { IChevR, IEdit, IExternal, IPlus, ITrash } from '@/components/admin/icons';
+import { JourneyDefs, JourneyScenePreview } from '@/components/home/ThaiJourney';
+import type { JourneyStop } from '@/lib/journey';
 import { Badge, Empty, ErrorBox, Field, fieldErrors, Guard, Loading, Modal, PageHeader, useAction, useConfirm, useLoad } from '@/components/admin/ui';
 
 const TABS = [
   { key: 'vehicles', label: 'รถและราคา' },
   { key: 'site', label: 'ข้อมูลติดต่อ / หน้าแรก' },
+  { key: 'journey', label: 'Thai Journey (ธีมจังหวัด)' },
   { key: 'announcement', label: 'ประกาศ' },
   { key: 'promotion', label: 'โปรโมชั่น' },
   { key: 'faq', label: 'คำถามที่พบบ่อย' },
@@ -32,6 +35,7 @@ export default function CmsPage() {
         </div>
         {tab === 'vehicles' && <Vehicles />}
         {tab === 'site' && <SiteSettings />}
+        {tab === 'journey' && <JourneySettings />}
         {(tab === 'announcement' || tab === 'promotion' || tab === 'faq') && <Items type={tab} key={tab} />}
       </div>
     </Guard>
@@ -320,6 +324,110 @@ function SiteSettings() {
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn ghost" onClick={() => data && setF(structuredClone(data))}>ยกเลิกการแก้ไข</button>
         <button className="btn" disabled={busy} onClick={save}>{busy ? <span className="spinner" /> : 'บันทึก'}</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Thai Journey: province scenes on the homepage ---------------- */
+
+type JourneyScene = JourneyStop & { enabled: boolean };
+type Journey = { enabled: boolean; scenes: JourneyScene[] };
+
+function JourneySettings() {
+  const { data, error, loading, reload } = useLoad((s) => api.get<{ thai_journey: Journey }>('/cms/settings', s), []);
+  const [f, setF] = useState<Journey | null>(null);
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const { busy, run } = useAction();
+  useEffect(() => { if (data) setF(structuredClone(data.thai_journey)); }, [data]);
+
+  if (error) return <div className="card-b"><ErrorBox message={error} onRetry={reload} /></div>;
+  if (loading || !f) return <Loading />;
+
+  const shown = f.scenes.filter((x) => x.enabled).length;
+  const setScene = (i: number, patch: Partial<JourneyScene>) => setF({ ...f, scenes: f.scenes.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  const move = (i: number, d: -1 | 1) => {
+    const list = [...f.scenes];
+    [list[i], list[i + d]] = [list[i + d], list[i]];
+    setF({ ...f, scenes: list });
+  };
+  const err = (i: number, k: string) => errs[`thai_journey.scenes.${i}.${k}`];
+
+  const save = () =>
+    run(async () => {
+      try {
+        const body = {
+          thai_journey: {
+            enabled: f.enabled,
+            scenes: f.scenes.map((x) => ({
+              ...x,
+              city: x.city.trim(),
+              title: x.title.trim(),
+              km: x.km?.trim() || null,
+              eyebrow: x.eyebrow?.trim() || null,
+              desc: x.desc?.trim() || null,
+              perks: x.perks.map((p) => p.trim()).filter(Boolean),
+            })),
+          },
+        };
+        const res = await api.put<{ thai_journey: Journey }>('/cms/settings', body);
+        setF(structuredClone(res.thai_journey));
+        setErrs({});
+      } catch (e) {
+        setErrs(fieldErrors(e));
+        throw e;
+      }
+    }, 'บันทึก Thai Journey แล้ว · หน้าแรกเปลี่ยนภายใน 1 นาที').catch(() => {});
+
+  return (
+    <div className="card-b stack">
+      <JourneyDefs />
+      <div className="row between wrap">
+        <div>
+          <h3>Thai Journey บนหน้าแรก</h3>
+          <div className="sm mut">แถบเลื่อนชมทริปทั่วไทย รถวิ่งผ่านฉากของแต่ละจังหวัดตามลำดับด้านล่าง เลือกจังหวัดที่จะแสดง เรียงลำดับ และแก้ข้อความได้ ภาพฉากวาดไว้แล้วในระบบ</div>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />
+          {f.enabled ? 'แสดงบนหน้าแรก' : 'ซ่อนทั้งแถบ'}
+        </label>
+      </div>
+      {f.enabled && shown === 0 && <div className="sm" style={{ color: 'var(--red)' }}>ไม่ได้เลือกจังหวัดไว้เลย แถบนี้จะไม่แสดงบนหน้าแรก</div>}
+
+      <div className="stack" style={{ opacity: f.enabled ? 1 : 0.55 }}>
+        {f.scenes.map((x, i) => (
+          <div key={x.key} className="card" style={{ padding: 14, display: 'grid', gridTemplateColumns: 'minmax(220px, 300px) 1fr', gap: 16, alignItems: 'start', opacity: x.enabled ? 1 : 0.6 }}>
+            <div className="stack" style={{ gap: 8 }}>
+              <JourneyScenePreview sceneKey={x.key} />
+              <div className="row between">
+                <label className="check">
+                  <input type="checkbox" checked={x.enabled} onChange={(e) => setScene(i, { enabled: e.target.checked })} />
+                  {x.enabled ? 'แสดง' : 'ซ่อน'}
+                </label>
+                <div className="row" style={{ gap: 4 }}>
+                  <span className="xs mut">ลำดับ {i + 1}</span>
+                  <button className="ibtn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`เลื่อน ${x.city} ขึ้น`} title="เลื่อนขึ้น"><IChevR size={15} style={{ transform: 'rotate(-90deg)' }} /></button>
+                  <button className="ibtn" disabled={i === f.scenes.length - 1} onClick={() => move(i, 1)} aria-label={`เลื่อน ${x.city} ลง`} title="เลื่อนลง"><IChevR size={15} style={{ transform: 'rotate(90deg)' }} /></button>
+                </div>
+              </div>
+            </div>
+            <div className="grid2">
+              <Field label="ชื่อจังหวัด (แถบเส้นทาง) *" error={err(i, 'city')}><input className="inp" maxLength={30} value={x.city} onChange={(e) => setScene(i, { city: e.target.value })} /></Field>
+              <Field label="ระยะทาง" error={err(i, 'km')} hint="เช่น ~147 กม."><input className="inp" maxLength={20} value={x.km ?? ''} onChange={(e) => setScene(i, { km: e.target.value })} /></Field>
+              <Field label="หัวข้อเล็ก" error={err(i, 'eyebrow')}><input className="inp" maxLength={40} value={x.eyebrow ?? ''} onChange={(e) => setScene(i, { eyebrow: e.target.value })} /></Field>
+              <Field label="หัวข้อ *" error={err(i, 'title')}><input className="inp" maxLength={80} value={x.title} onChange={(e) => setScene(i, { title: e.target.value })} /></Field>
+              <Field label="คำอธิบาย" className="span2" error={err(i, 'desc')}><textarea className="inp" maxLength={300} value={x.desc ?? ''} onChange={(e) => setScene(i, { desc: e.target.value })} /></Field>
+              <Field label="จุดเด่น" className="span2" hint="บรรทัดละ 1 ข้อ ไม่เกิน 4 ข้อ" error={err(i, 'perks') ?? Object.entries(errs).find(([k]) => k.startsWith(`thai_journey.scenes.${i}.perks.`))?.[1]}>
+                <textarea className="inp" rows={3} value={x.perks.join('\n')} onChange={(e) => setScene(i, { perks: e.target.value.split('\n').slice(0, 4) })} />
+              </Field>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn ghost" onClick={() => data && setF(structuredClone(data.thai_journey))}>ยกเลิกการแก้ไข</button>
+        <button className="btn" disabled={busy || f.scenes.some((x) => !x.city.trim() || !x.title.trim())} onClick={save}>{busy ? <span className="spinner" /> : 'บันทึก'}</button>
       </div>
     </div>
   );

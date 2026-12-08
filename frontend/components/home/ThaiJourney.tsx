@@ -6,33 +6,14 @@
 // All scenery is drawn in code: smooth noise ridgelines, tree-crown canopies, haze between layers,
 // soft blur for depth, animated water and twinkling stars. No photos, no licensing.
 // On phones the view is re-centred on each scene's landmark so it is never cropped away.
+// Which provinces show, their order and their text come from the CMS (setting "thai_journey");
+// the painted art for each province is fixed here, keyed by the scene key.
 import { useEffect, useRef, useState } from 'react';
+import { DEFAULT_STOPS, type JourneyStop } from '@/lib/journey';
 
 const IMG = '/vehicles/toyota-alphard-40/side.png';
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-const STOPS = [
-  {
-    city: 'กรุงเทพฯ', eyebrow: 'รับส่งสนามบิน', title: 'เริ่มต้นทริปจากหน้าประตูบ้าน', km: 'จุดเริ่มต้น', night: false,
-    desc: 'รับตรงเวลาที่สุวรรณภูมิ ดอนเมือง อู่ตะเภา หรือหน้าโรงแรม คนขับติดตามเที่ยวบินให้ เครื่องดีเลย์ก็ไม่ต้องกังวล',
-    perks: ['ติดตามเที่ยวบิน', 'รอรับพร้อมป้ายชื่อ', 'คนขับแต่งกายสุภาพ'],
-  },
-  {
-    city: 'พัทยา', eyebrow: 'ทะเลตะวันออก', title: 'ถึงพัทยาใน 2 ชั่วโมง', km: '~147 กม.', night: false,
-    desc: 'นั่งสบายในห้องโดยสาร Alphard กับคนขับที่ชำนาญเส้นทาง พาถึงทะเลตะวันออกทันชมพระอาทิตย์ตก',
-    perks: ['ประกันภัยชั้น 1', 'ติดตาม GPS ตลอดทาง', 'ชำนาญเส้นทาง'],
-  },
-  {
-    city: 'หัวหิน', eyebrow: 'ทริปครอบครัว', title: 'วันพักผ่อนริมทะเลหัวหิน', km: '~200 กม.', night: false,
-    desc: 'เหมารถรายวัน แวะเที่ยวได้ตามใจ ทั้งครอบครัวพร้อมกระเป๋าเต็มคันก็ยังนั่งสบาย',
-    perks: ['เหมารายวัน', 'รถสะอาด ฆ่าเชื้อทุกเที่ยว', 'ทริปครอบครัว · กอล์ฟ'],
-  },
-  {
-    city: 'เชียงใหม่', eyebrow: 'ขึ้นเหนือ', title: 'ทางไกลแค่ไหนก็นั่งสบาย', km: '~700 กม.', night: true,
-    desc: 'ไปได้ทั่วไทย ถึงดอยใต้ฟ้าเต็มดาว ประเมินราคาอัตโนมัติ รู้ราคาก่อนจอง',
-    perks: ['ไปได้ทั่วไทย', 'ราคาโปร่งใส', 'ไม่มีค่าใช้จ่ายแอบแฝง'],
-  },
-];
 
 /* ---------------- procedural drawing helpers ---------------- */
 type P = [number, number];
@@ -370,15 +351,17 @@ function ChiangMai() {
   );
 }
 
-/** focus = x of the landmark; phones centre the view on it. */
-const SCENES = [
-  { C: Bangkok, focus: 800, sky: 'linear-gradient(#24152c 0%, #6e3348 38%, #d77a5c 66%, #f6c08a 84%)' },
-  { C: Pattaya, focus: 960, sky: 'linear-gradient(#1b1736 0%, #5c3566 36%, #d3735e 64%, #f7b57d 82%)' },
-  { C: HuaHin, focus: 640, sky: 'linear-gradient(#2a6db3 0%, #4f9bd6 35%, #9fd0ee 62%, #e3f3f8 80%)' },
-  { C: ChiangMai, focus: 1080, sky: 'linear-gradient(#03050c 0%, #0b1230 45%, #1d2a4a 72%, #33405f 86%)' },
-];
+/** Painted art per province. focus = x of the landmark (phones centre the view on it); night = headlights on; day = light vignette. */
+type Art = { C: () => JSX.Element; focus: number; sky: string; night?: boolean; day?: boolean };
+export const JOURNEY_ART: Record<string, Art> = {
+  bangkok: { C: Bangkok, focus: 800, sky: 'linear-gradient(#24152c 0%, #6e3348 38%, #d77a5c 66%, #f6c08a 84%)' },
+  pattaya: { C: Pattaya, focus: 960, sky: 'linear-gradient(#1b1736 0%, #5c3566 36%, #d3735e 64%, #f7b57d 82%)' },
+  huahin: { C: HuaHin, focus: 640, sky: 'linear-gradient(#2a6db3 0%, #4f9bd6 35%, #9fd0ee 62%, #e3f3f8 80%)', day: true },
+  chiangmai: { C: ChiangMai, focus: 1080, sky: 'linear-gradient(#03050c 0%, #0b1230 45%, #1d2a4a 72%, #33405f 86%)', night: true },
+};
 
-function Defs() {
+/** Gradients and filters the scenes use; render once per page. */
+export function JourneyDefs() {
   const lg = (id: string, stops: [number, string, number?][], x2 = '0', y2 = '1') => (
     <linearGradient id={id} x1="0" y1="0" x2={x2} y2={y2}>
       {stops.map(([o, c, a], k) => <stop key={k} offset={o} stopColor={c} stopOpacity={a ?? 1} />)}
@@ -417,7 +400,21 @@ function Defs() {
   );
 }
 
-export default function ThaiJourney() {
+/** A still picture of one province scene (for the CMS). Needs <JourneyDefs /> once on the page. */
+export function JourneyScenePreview({ sceneKey }: { sceneKey: string }) {
+  const art = JOURNEY_ART[sceneKey];
+  if (!art) return null;
+  return (
+    <div style={{ background: art.sky, aspectRatio: '16 / 6', position: 'relative', overflow: 'hidden', borderRadius: 10 }}>
+      <svg viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} aria-hidden="true">
+        <art.C />
+      </svg>
+    </div>
+  );
+}
+
+export default function ThaiJourney({ stops: given = DEFAULT_STOPS }: { stops?: JourneyStop[] }) {
+  const STOPS = given.filter((s) => JOURNEY_ART[s.key]);
   const ref = useRef<HTMLDivElement>(null);
   const [p, setP] = useState(0);
   const [phone, setPhone] = useState(false);
@@ -427,7 +424,8 @@ export default function ThaiJourney() {
     const on = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const r = ref.current!.getBoundingClientRect();
+        if (!ref.current) return; // band hidden (no scenes)
+        const r = ref.current.getBoundingClientRect();
         setP(clamp(-r.top / (r.height - innerHeight)));
         setPhone(mq.matches);
       });
@@ -439,20 +437,22 @@ export default function ThaiJourney() {
   }, []);
 
   const n = STOPS.length;
+  if (!n) return null;
   const i = Math.min(n - 1, Math.floor(p * n));
   const local = clamp(p * n - i);
   const enter = clamp((p * n) / 0.35); // van drives in during the first part
 
   return (
-    <section className="tj" ref={ref}>
-      <Defs />
+    <section className="tj" ref={ref} style={{ height: `${60 + n * 100}vh` }}>
+      <JourneyDefs />
       <div className="tj-stage">
-        {SCENES.map(({ C, sky, focus }, k) => {
+        {STOPS.map((stop, k) => {
+          const { C, sky, focus } = JOURNEY_ART[stop.key];
           const shift = k === i ? local : k < i ? 1 : 0; // parallax progress inside the scene
           // Phones: centre the landmark, and move the scenery less so it stays in view.
           const vbX = phone ? focus - 800 : 0;
           return (
-            <div key={k} className="tj-scene" style={{ opacity: k === i ? 1 : 0, background: sky }}>
+            <div key={stop.key} className="tj-scene" style={{ opacity: k === i ? 1 : 0, background: sky }}>
               {Math.abs(k - i) <= 1 && (
                 <svg viewBox={`${vbX} 0 1600 500`} preserveAspectRatio="xMidYMax slice" style={{ ['--s' as string]: phone ? shift * 0.35 : shift }}>
                   <C />
@@ -461,16 +461,16 @@ export default function ThaiJourney() {
             </div>
           );
         })}
-        <div className={`tj-vignette${i === 2 ? ' day' : ''}`} />
+        <div className={`tj-vignette${JOURNEY_ART[STOPS[i].key].day ? ' day' : ''}`} />
 
         <div className="container tj-in">
           <div className="tj-copy">
             {STOPS.map((s, k) => (
-              <div key={k} className={`tj-text ${k === i ? 'on' : ''}`}>
-                <span className="eyebrow"><i /> {s.eyebrow}</span>
+              <div key={s.key} className={`tj-text ${k === i ? 'on' : ''}`}>
+                {s.eyebrow && <span className="eyebrow"><i /> {s.eyebrow}</span>}
                 <h2>{s.title}</h2>
-                <p>{s.desc}</p>
-                <ul className="tj-perks">{s.perks.map((x) => <li key={x}>{x}</li>)}</ul>
+                {s.desc && <p>{s.desc}</p>}
+                {s.perks.length > 0 && <ul className="tj-perks">{s.perks.map((x) => <li key={x}>{x}</li>)}</ul>}
               </div>
             ))}
           </div>
@@ -478,7 +478,7 @@ export default function ThaiJourney() {
 
         <div className="tj-road" style={{ backgroundPositionX: `${p * 4000}px` }} />
         <div className="tj-van" style={{ transform: `translateX(calc(-50% + ${(1 - enter) * 70}vw))` }}>
-          <span className="tj-beam" style={{ opacity: STOPS[i].night ? 1 : 0.12 }} />
+          <span className="tj-beam" style={{ opacity: JOURNEY_ART[STOPS[i].key].night ? 1 : 0.12 }} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={IMG} alt="Toyota Alphard 40" />
         </div>
@@ -487,7 +487,7 @@ export default function ThaiJourney() {
           <div className="tj-line"><i style={{ width: `${p * 100}%` }} /><b style={{ left: `${p * 100}%` }} /></div>
           <div className="tj-stops">
             {STOPS.map((s, k) => (
-              <span key={k} className={k <= i ? 'on' : ''}><em>{s.city}</em><small>{s.km}</small></span>
+              <span key={s.key} className={k <= i ? 'on' : ''}><em>{s.city}</em>{s.km && <small>{s.km}</small>}</span>
             ))}
           </div>
         </div>

@@ -91,6 +91,37 @@ class Setting extends Model
             'hold_days' => 7,       // after the trip is completed, before a commission can be approved
             'cookie_days' => 30,    // how long the website remembers a referral link
         ],
+        // Homepage "Thai Journey" scroll band: one painted scene per province (art is drawn in code,
+        // keyed by `key`). The CMS turns the band and each scene on or off, reorders them and edits the text.
+        'thai_journey' => [
+            'enabled' => true,
+            'scenes' => [
+                [
+                    'key' => 'bangkok', 'enabled' => true, 'city' => 'กรุงเทพฯ', 'km' => 'จุดเริ่มต้น',
+                    'eyebrow' => 'รับส่งสนามบิน', 'title' => 'เริ่มต้นทริปจากหน้าประตูบ้าน',
+                    'desc' => 'รับตรงเวลาที่สุวรรณภูมิ ดอนเมือง อู่ตะเภา หรือหน้าโรงแรม คนขับติดตามเที่ยวบินให้ เครื่องดีเลย์ก็ไม่ต้องกังวล',
+                    'perks' => ['ติดตามเที่ยวบิน', 'รอรับพร้อมป้ายชื่อ', 'คนขับแต่งกายสุภาพ'],
+                ],
+                [
+                    'key' => 'pattaya', 'enabled' => true, 'city' => 'พัทยา', 'km' => '~147 กม.',
+                    'eyebrow' => 'ทะเลตะวันออก', 'title' => 'ถึงพัทยาใน 2 ชั่วโมง',
+                    'desc' => 'นั่งสบายในห้องโดยสาร Alphard กับคนขับที่ชำนาญเส้นทาง พาถึงทะเลตะวันออกทันชมพระอาทิตย์ตก',
+                    'perks' => ['ประกันภัยชั้น 1', 'ติดตาม GPS ตลอดทาง', 'ชำนาญเส้นทาง'],
+                ],
+                [
+                    'key' => 'huahin', 'enabled' => true, 'city' => 'หัวหิน', 'km' => '~200 กม.',
+                    'eyebrow' => 'ทริปครอบครัว', 'title' => 'วันพักผ่อนริมทะเลหัวหิน',
+                    'desc' => 'เหมารถรายวัน แวะเที่ยวได้ตามใจ ทั้งครอบครัวพร้อมกระเป๋าเต็มคันก็ยังนั่งสบาย',
+                    'perks' => ['เหมารายวัน', 'รถสะอาด ฆ่าเชื้อทุกเที่ยว', 'ทริปครอบครัว · กอล์ฟ'],
+                ],
+                [
+                    'key' => 'chiangmai', 'enabled' => true, 'city' => 'เชียงใหม่', 'km' => '~700 กม.',
+                    'eyebrow' => 'ขึ้นเหนือ', 'title' => 'ทางไกลแค่ไหนก็นั่งสบาย',
+                    'desc' => 'ไปได้ทั่วไทย ถึงดอยใต้ฟ้าเต็มดาว ประเมินราคาอัตโนมัติ รู้ราคาก่อนจอง',
+                    'perks' => ['ไปได้ทั่วไทย', 'ราคาโปร่งใส', 'ไม่มีค่าใช้จ่ายแอบแฝง'],
+                ],
+            ],
+        ],
         'company' => [
             'legal_name' => 'AP756 Luxury Van',
             'tax_id' => null,
@@ -105,8 +136,28 @@ class Setting extends Model
         return Cache::remember("setting:$key", 300, function () use ($key) {
             $row = static::find($key);
 
-            return array_replace(self::DEFAULTS[$key] ?? [], $row?->value ?? []);
+            $value = array_replace(self::DEFAULTS[$key] ?? [], $row?->value ?? []);
+
+            return $key === 'thai_journey' ? self::normaliseJourney($value) : $value;
         });
+    }
+
+    /** Saved order first, each scene filled from its defaults; scenes added later in code are appended (shown). */
+    private static function normaliseJourney(array $v): array
+    {
+        $defaults = collect(self::DEFAULTS['thai_journey']['scenes'])->keyBy('key');
+        $scenes = collect($v['scenes'] ?? [])
+            ->filter(fn ($s) => is_array($s) && $defaults->has($s['key'] ?? null))
+            ->unique('key')
+            ->map(fn ($s) => array_replace($defaults[$s['key']], $s))
+            ->values();
+        foreach ($defaults as $k => $d) {
+            if (! $scenes->contains('key', $k)) {
+                $scenes->push($d);
+            }
+        }
+
+        return ['enabled' => (bool) ($v['enabled'] ?? true), 'scenes' => $scenes->all()];
     }
 
     public static function put(string $key, array $value, ?int $userId = null): void

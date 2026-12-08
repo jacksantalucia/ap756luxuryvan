@@ -1,3 +1,4 @@
+import { DEFAULT_STOPS, type JourneyStop } from './journey';
 import { API_URL } from './api';
 import { site } from './site';
 
@@ -24,6 +25,8 @@ export interface SiteContent {
   announcements: CmsEntry[];
   promotions: CmsEntry[];
   faqs: CmsEntry[];
+  /** Homepage Thai Journey band: the province scenes to show, in order (empty = band hidden). */
+  thai_journey: { scenes: JourneyStop[] };
 }
 
 export const fallbackContent: SiteContent = {
@@ -40,6 +43,7 @@ export const fallbackContent: SiteContent = {
   announcements: [],
   promotions: [],
   faqs: [],
+  thai_journey: { scenes: DEFAULT_STOPS },
 };
 
 /** Server-side fetch with a 60s cache; falls back to the built-in defaults if the API is down. */
