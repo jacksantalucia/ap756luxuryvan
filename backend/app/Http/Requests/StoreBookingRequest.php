@@ -44,6 +44,7 @@ class StoreBookingRequest extends FormRequest
     {
         return [
             'pickup_at.after' => 'กรุณาจองล่วงหน้าอย่างน้อย 2 ชั่วโมง',
+            'pickup_at.before' => 'จองล่วงหน้าได้ไม่เกิน 2 ปี',
             'phone.regex' => 'รูปแบบเบอร์โทรศัพท์ไม่ถูกต้อง',
         ];
     }

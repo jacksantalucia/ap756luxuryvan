@@ -64,6 +64,7 @@ function Account() {
       <form className="pad stack" onSubmit={save}>
         {(force || me?.must_change_password) && <div className="notice amber">กรุณาตั้งรหัสผ่านใหม่ก่อนเริ่มใช้งาน (รหัสชั่วคราวใช้ได้ครั้งเดียว)</div>}
         {me && <div className="card card-pad"><b>{me.driver.name}</b><div className="mut">{me.driver.phone}</div></div>}
+        {!force && <Link href="/driver/cash" className="card card-pad row between"><b>เงินสดที่ต้องส่ง / ประวัติส่งเงิน</b><span className="red">เปิดดู</span></Link>}
         <section className="card card-pad stack">
           <h2 style={{ fontSize: 19 }}>เปลี่ยนรหัสผ่าน</h2>
           <div className="fld"><label>รหัสผ่านปัจจุบัน / รหัสชั่วคราว</label><input className="inp" type="password" autoComplete="current-password" value={f.current_password} onChange={(e) => setF({ ...f, current_password: e.target.value })} />{errs.current_password && <span className="err">{errs.current_password}</span>}</div>

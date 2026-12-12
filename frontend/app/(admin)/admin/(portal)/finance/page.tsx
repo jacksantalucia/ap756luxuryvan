@@ -390,7 +390,7 @@ function ExpenseForm({ expense, categories, onClose, onSaved }: { expense: Expen
         <Field label="ยอดรวม (บาท) *" error={errs.amount}><input className="inp num" type="number" min={1} value={f.amount} onChange={(e) => set('amount', e.target.value)} /></Field>
         <Field label="ภาษีหัก ณ ที่จ่าย" error={errs.withholding_tax} hint="เช่น ค่าเช่า 5%, ค่าบริการ 3%"><input className="inp num" type="number" min={0} value={f.withholding_tax} onChange={(e) => set('withholding_tax', e.target.value)} /></Field>
         <div className="fld span2">
-          <label className="check"><input type="checkbox" checked={hasVat} onChange={(e) => setHasVat(e.target.checked)} /> มีใบกำกับภาษี (VAT 7% รวมในยอด)</label>
+          <label className="check"><input type="checkbox" checked={hasVat} onChange={(e) => { setHasVat(e.target.checked); if (e.target.checked && !Number(f.vat_amount)) set('vat_amount', ''); }} /> มีใบกำกับภาษี (VAT 7% รวมในยอด)</label>
           {hasVat && (
             <div className="row" style={{ marginTop: 6 }}>
               <input className="inp num" style={{ maxWidth: 160 }} type="number" min={0} value={f.vat_amount} placeholder={String(Math.round((amount * 7) / 107))} onChange={(e) => set('vat_amount', e.target.value)} aria-label="ยอด VAT" />

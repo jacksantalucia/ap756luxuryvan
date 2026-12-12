@@ -231,7 +231,7 @@ class Omnichannel
             'driver_phone' => $b->driver?->phone ?? '-',
             'plate' => $b->driver?->plate_no ?? '-',
             'reason' => $b->cancel_reason ?: '-',
-            'link' => self::siteUrl('/booking/'.$b->code),
+            'link' => self::siteUrl($b->customerPath()),
         ] + $extra;
 
         return preg_replace_callback('/\{(\w+)\}/', fn ($m) => array_key_exists($m[1], $vars) ? (string) $vars[$m[1]] : $m[0], $template);

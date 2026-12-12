@@ -119,6 +119,8 @@ html[data-drv-theme="dark"] .card.vehicle-card::before { background: radial-grad
 .btn.lg { height: 60px; font-size: 18px; border-radius: 18px; }
 .btn:focus-visible, .back:focus-visible, .chip-btn:focus-visible { outline: 3px solid #ffb3bf; outline-offset: 2px; }
 .btns { display: grid; grid-template-columns: 1fr 1.7fr; gap: 12px; margin-top: 16px; }
+.btns.even { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 0; }
+.btns.even .btn { padding-inline: 8px; font-size: 16px; }
 
 /* Timeline */
 .sec-title { display: flex; justify-content: space-between; align-items: baseline; margin: 26px 2px 12px; }

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { dapi, dfetch, getPosition, STEP_ORDER, tTime, type JobDetail, type TripStatus } from '@/lib/driver/api';
+import CashCard, { UncollectedSheet } from '@/components/driver/CashCard';
 import { preparePhoto } from '@/components/driver/media';
 import { useToast } from '@/components/driver/Shell';
 import { IBack, ICamera, ICheck, IVan, IX } from '@/components/driver/icons';
@@ -29,6 +30,7 @@ export default function StatusPage({ params }: { params: { code: string } }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
+  const [askReason, setAskReason] = useState(false);
 
   const load = useCallback(() => dapi.get<JobDetail>(`/jobs/${code}`).then((j) => { setJob(j); return j; }).catch((e) => { setError(e.message); return null; }), [code]);
   useEffect(() => {
@@ -78,16 +80,22 @@ export default function StatusPage({ params }: { params: { code: string } }) {
     }
   };
 
-  const confirm = async () => {
+  const confirm = async (uncollectedReason?: string) => {
     if (!nextKey) return;
     if (missing.length) {
       toast(`กรุณาถ่ายรูปก่อน: ${missing.map((m) => m.label).join(', ')}`, true);
       return;
     }
+    // A trip with a balance is closed only with a reason (the server checks this too).
+    if (nextKey === 'closed' && job.outstanding > 0 && !uncollectedReason) {
+      setAskReason(true);
+      return;
+    }
     setBusy(true);
     try {
       const pos = await getPosition();
-      await dapi.post(`/jobs/${code}/status`, { status: nextKey, ...(pos ?? {}) });
+      await dapi.post(`/jobs/${code}/status`, { status: nextKey, ...(pos ?? {}), ...(uncollectedReason ? { uncollected_reason: uncollectedReason } : {}) });
+      setAskReason(false);
       const j = await load();
       toast(nextKey === 'closed' ? 'ปิดงานเรียบร้อย ขอบคุณครับ' : `${nextStep?.label} ✓`);
       if (j?.trip_status === 'closed') setTimeout(() => router.push('/driver'), 1200);
@@ -147,6 +155,8 @@ export default function StatusPage({ params }: { params: { code: string } }) {
             <button className="btn block" disabled={busy} onClick={startJob}>{busy ? <span className="spinner" /> : 'เริ่มงาน (ออกเดินทาง)'}</button>
           </div>
         )}
+
+        {job.trip_status && job.trip_status !== 'started' && <CashCard job={job} onPaid={load} />}
 
         {slots.length > 0 && (
           <section className="card card-pad">
@@ -208,9 +218,10 @@ export default function StatusPage({ params }: { params: { code: string } }) {
 
       {job.trip_status && job.trip_status !== 'closed' && nextStep && (
         <div className="sticky-cta">
-          <button className="btn block lg" disabled={busy || !!uploading || missing.length > 0} onClick={confirm}>{busy ? <span className="spinner" /> : nextStep.cta}</button>
+          <button className="btn block lg" disabled={busy || !!uploading || missing.length > 0} onClick={() => confirm()}>{busy ? <span className="spinner" /> : nextStep.cta}</button>
         </div>
       )}
+      {askReason && <UncollectedSheet amount={job.outstanding} busy={busy} onClose={() => setAskReason(false)} onSubmit={confirm} />}
       {job.trip_status === 'closed' && (
         <div className="sticky-cta"><div className="notice green" style={{ textAlign: 'center' }}>ปิดงานแล้ว · ขอบคุณครับ</div></div>
       )}

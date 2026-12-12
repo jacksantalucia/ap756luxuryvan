@@ -62,12 +62,19 @@ export interface JobCard {
   passengers: number;
   customer_name: string;
   vehicle: string | null;
+  /** Balance to collect unless the customer pays online. */
+  outstanding: number;
+  price_confirmed: boolean;
+  uncollected_reason: string | null;
   is_cancelled: boolean;
 }
 
 export type TripStatus = 'started' | 'arrived' | 'picked_up' | 'dropped_off' | 'closed';
 
 export interface JobDetail extends JobCard {
+  /** The customer's payment page, opened on the driver's phone. */
+  pay_path: string;
+  cash_collected: { amount: number; at: string } | null;
   phone: string | null;
   note: string | null;
   pickup_lat: number | null;
@@ -76,7 +83,6 @@ export interface JobDetail extends JobCard {
   dropoff_lat: number | null;
   dropoff_lng: number | null;
   dropoff_map_url: string | null;
-  outstanding: number;
   odometer_start: number | null;
   odometer_end: number | null;
   events: { status: TripStatus; at: string; odometer: number | null }[];

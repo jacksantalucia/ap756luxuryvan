@@ -6,17 +6,18 @@ import { ADMIN_API } from '@/lib/admin/paths';
 import { baht, fmtDate, fmtTime } from '@/lib/admin/format';
 import type { Expense, Paged } from '@/lib/admin/types';
 import { useAuth } from '@/components/admin/auth';
-import { ICheck, IX } from '@/components/admin/icons';
+import { ICheck, IEdit, IX } from '@/components/admin/icons';
 import { Badge, Empty, ErrorBox, Field, fieldErrors, Guard, Loading, Modal, PageHeader, Pager, useAction, useLoad } from '@/components/admin/ui';
 
 type WorkRow = {
   id: number; date: string; driver: string; driver_nickname: string | null; clock_in: string | null; clock_out: string | null;
   worked_minutes: number; regular_minutes: number; ot_minutes: number; ot_amount: number; allowance: number; status: string;
-  reject_reason: string | null; vehicle: string | null; plate_no: string | null; reviewed_by: string | null;
+  reject_reason: string | null; vehicle: string | null; plate_no: string | null; reviewed_by: string | null; editable: boolean;
 };
-type Rules = { offer_minutes: number; regular_hours: number; ot_rate: number; allowance: number; allowance_min_km: number };
+type Rules = { offer_minutes: number; regular_hours: number; ot_rate: number; allowance: number; allowance_min_km: number; cash_due_days: number };
 
 const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const hhmm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' }) : '');
 const TONE: Record<string, string> = { pending: 'warn', approved: 'good', rejected: 'red', open: 'info' };
 const LABEL: Record<string, string> = { pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติ', open: 'กำลังทำงาน' };
 
@@ -58,10 +59,31 @@ function ReasonModal({ title, onClose, onSubmit }: { title: string; onClose: () 
   );
 }
 
+/** Corrects the hours of one day, e.g. a late evening in the middle of a trip over several days. */
+function HoursModal({ row, onClose, onSaved }: { row: WorkRow; onClose: () => void; onSaved: () => void }) {
+  const [from, setFrom] = useState(hhmm(row.clock_in));
+  const [to, setTo] = useState(hhmm(row.clock_out));
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const { busy, run } = useAction();
+  const save = () => run(async () => {
+    try { await api.put(`/work-days/${row.id}`, { clock_in: from, clock_out: to }); onSaved(); } catch (e) { setErrs(fieldErrors(e)); throw e; }
+  }, 'แก้เวลาแล้ว · คำนวณ OT ใหม่').catch(() => {});
+  return (
+    <Modal title={`แก้เวลาทำงาน · ${row.driver}`} onClose={onClose} footer={<><button className="btn ghost" onClick={onClose}>ยกเลิก</button><button className="btn" disabled={busy || !from || !to} onClick={save}>บันทึก</button></>}>
+      <p className="sm mut" style={{ marginBottom: 12 }}>{fmtDate(row.date + 'T12:00:00+07:00')}</p>
+      <div className="grid2">
+        <Field label="เริ่มงาน" error={errs.clock_in}><input className="inp" type="time" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+        <Field label="เลิกงาน" hint={from && to && to < from ? 'นับเป็นเช้าวันถัดไป' : undefined} error={errs.clock_out}><input className="inp" type="time" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+      </div>
+    </Modal>
+  );
+}
+
 function Timesheets() {
   const [status, setStatus] = useState('pending');
   const [page, setPage] = useState(1);
   const [rejecting, setRejecting] = useState<WorkRow | null>(null);
+  const [editing, setEditing] = useState<WorkRow | null>(null);
   const { data, error, loading, reload } = useLoad((s) => api.get<Paged<WorkRow> & { meta: { pending: number } }>(`/work-days${qs({ status, page })}`, s), [status, page]);
   const { busy, run } = useAction();
   const review = (w: WorkRow, decision: 'approved' | 'rejected', reason?: string) =>
@@ -94,10 +116,11 @@ function Timesheets() {
                     <td className="num b">{baht(w.ot_amount + w.allowance)}</td>
                     <td><Badge tone={TONE[w.status]}>{LABEL[w.status] ?? w.status}</Badge>{w.reviewed_by && <div className="xs mut">{w.reviewed_by}</div>}{w.reject_reason && <div className="xs red">{w.reject_reason}</div>}</td>
                     <td className="right nowrap">
+                      {w.editable && <><button className="btn sm ghost" onClick={() => setEditing(w)} title="แก้เวลา" aria-label={`แก้เวลาทำงาน ${w.driver}`}><IEdit size={14} /></button>{' '}</>}
                       {w.status === 'pending' && (
                         <>
                           <button className="btn sm" disabled={busy} onClick={() => review(w, 'approved')}><ICheck size={14} /> อนุมัติ</button>{' '}
-                          <button className="btn sm danger" disabled={busy} onClick={() => setRejecting(w)}><IX size={14} /></button>
+                          <button className="btn sm danger" disabled={busy} onClick={() => setRejecting(w)} title="ไม่อนุมัติ" aria-label={`ไม่อนุมัติ ${w.driver}`}><IX size={14} /></button>
                         </>
                       )}
                     </td>
@@ -110,6 +133,7 @@ function Timesheets() {
           {data && <Pager page={data.meta.page} last={data.meta.last_page} total={data.meta.total} onPage={setPage} />}
         </>
       )}
+      {editing && <HoursModal row={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       {rejecting && <ReasonModal title={`ไม่อนุมัติ OT ${rejecting.driver}`} onClose={() => setRejecting(null)} onSubmit={(r) => review(rejecting, 'rejected', r)} />}
     </>
   );
@@ -197,6 +221,7 @@ function RulesForm() {
         {num('ot_rate', 'ค่า OT (บาท/ชม.)', 'คิดตามนาทีจริง')}
         {num('allowance', 'เบี้ยเลี้ยงต่างจังหวัด (บาท/วัน)', 'จ่ายเมื่อเข้าเงื่อนไขด้านขวา')}
         {num('allowance_min_km', 'ระยะทางขั้นต่ำสำหรับเบี้ยเลี้ยง (กม.)', 'หรือเป็นงานเหมารายวัน')}
+        {num('cash_due_days', 'กำหนดส่งเงินสด (วันทำการ)', 'นับจากวันที่เก็บเงินจากลูกค้า')}
       </div>
       <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" disabled={busy} onClick={save}>{busy ? <span className="spinner" /> : 'บันทึก'}</button></div>
     </div>

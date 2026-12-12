@@ -101,6 +101,7 @@ class DriverPortalTest extends TestCase
 
     public function test_driver_only_sees_own_jobs_and_accepts_offer(): void
     {
+        $this->travelTo(now('Asia/Bangkok')->setTime(10, 0)); // "in an hour" must still be today
         [$driver, $token] = $this->driverWithAccount();
         $other = Driver::create(['name' => 'อื่น', 'phone' => '0800000001', 'status' => 'active', 'languages' => ['th']]);
         $mine = $this->booking();
@@ -160,7 +161,7 @@ class DriverPortalTest extends TestCase
         $this->photos($token, $job, ['dropoff', 'destination']); // the stopover photo is optional
         $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'dropped_off'])->assertOk();
         $this->photos($token, $job, ['closing']);
-        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'closed'])->assertOk()->assertJsonPath('trip_status', 'closed');
+        $api()->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'closed', 'uncollected_reason' => 'วางบิล'])->assertOk()->assertJsonPath('trip_status', 'closed');
 
         $job->refresh();
         $this->assertSame(Booking::STATUS_COMPLETED, $job->status);
@@ -218,7 +219,7 @@ class DriverPortalTest extends TestCase
 
         $job->update(['trip_status' => 'dropped_off']);
         $this->photos($token, $job, ['closing']);
-        $this->asDriver($token)->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'closed'])->assertOk();
+        $this->asDriver($token)->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'closed', 'uncollected_reason' => 'วางบิล'])->assertOk();
 
         $res = $this->asDriver($token)->getJson('/api/driver/time')->assertOk();
         $this->assertSame(600, $res->json('today.regular_minutes')); // first 10 hours

@@ -63,7 +63,7 @@ class OmniController extends Controller
             $q->where('unread', '>', 0);
         }
         if ($s = trim((string) $request->query('q'))) {
-            $digits = preg_replace('/\D/', '', $s);
+            $digits = preg_match('/^[\d\s+()-]+$/', $s) ? preg_replace('/\D/', '', $s) : ''; // only when it looks like a phone number
             $q->where(fn ($w) => $w->where('display_name', 'ilike', "%$s%")->orWhere('last_preview', 'ilike', "%$s%")
                 ->when($digits !== '', fn ($w) => $w->orWhere('phone', 'like', "%$digits%"))
                 ->orWhereHas('booking', fn ($b) => $b->where('code', 'ilike', "%$s%")));
@@ -242,7 +242,7 @@ class OmniController extends Controller
     public function customers(Request $request)
     {
         $s = trim((string) $request->query('q'));
-        $digits = preg_replace('/\D/', '', $s);
+        $digits = preg_match('/^[\d\s+()-]+$/', $s) ? preg_replace('/\D/', '', $s) : '';
         $list = Customer::query()
             ->when($s !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'ilike', "%$s%")->when($digits !== '', fn ($w) => $w->orWhere('phone', 'like', "%$digits%"))))
             ->latest()->limit(10)->get(['id', 'name', 'phone', 'tier']);

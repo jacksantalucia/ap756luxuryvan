@@ -71,7 +71,7 @@ class AgentProgramTest extends TestCase
 
     private function pay(Booking $b, string $plan = 'full'): void
     {
-        $id = $this->postJson("/api/bookings/{$b->code}/payments", ['method' => 'qr_promptpay', 'plan' => $plan])->assertCreated()->json('payment_id');
+        $id = $this->postJson("/api/bookings/{$b->code}/payments", ['method' => 'qr_promptpay', 'plan' => $plan], ['X-Booking-Key' => $b->access_key])->assertCreated()->json('payment_id');
         $this->postJson("/api/payments/$id/mock-complete")->assertOk();
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Models\Payment;
 use Illuminate\Support\Facades\DB;
@@ -30,17 +31,24 @@ class PaymentSettlement
             $paid = $booking->paid_amount + $locked->amountBaht();
             $booking->update([
                 'paid_amount' => $paid,
-                // Keep "confirmed"/"completed" set by staff; only move the payment stages forward.
-                'status' => in_array($booking->status, [Booking::STATUS_CONFIRMED, Booking::STATUS_COMPLETED], true)
+                // Keep "confirmed"/"completed"/"cancelled" set by staff; only move the payment stages forward.
+                'status' => in_array($booking->status, [Booking::STATUS_CONFIRMED, Booking::STATUS_COMPLETED, Booking::STATUS_CANCELLED], true)
                     ? $booking->status
                     : ($paid >= $booking->total() ? Booking::STATUS_PAID : Booking::STATUS_DEPOSIT_PAID),
             ]);
+
+            // Money that has to go back (an old link paid after cancelling, or two links paid): tell staff on the order.
+            if ($booking->status === Booking::STATUS_CANCELLED) {
+                ActivityLog::record('order.refund_due', $booking, 'ลูกค้าชำระ '.number_format($locked->amountBaht()).' บาท หลังยกเลิกการจองแล้ว · ต้องคืนเงิน');
+            } elseif ($paid > $booking->total()) {
+                ActivityLog::record('order.refund_due', $booking, 'ลูกค้าชำระเกินราคา '.number_format($paid - $booking->total()).' บาท · ต้องคืนเงินส่วนเกิน');
+            }
 
             return $booking;
         });
 
         // A paid booking that the AI bot created in chat becomes a ticket for staff.
-        if ($settled) {
+        if ($settled && $settled->status !== Booking::STATUS_CANCELLED) {
             try {
                 app(TicketService::class)->openNewOrder($settled);
             } catch (\Throwable $e) {

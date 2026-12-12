@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CmsController;
 use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DispatchController;
+use App\Http\Controllers\Admin\DriverCashController;
 use App\Http\Controllers\Admin\DriverController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\OmniController;
@@ -22,12 +23,12 @@ use Illuminate\Support\Facades\Route;
  * staff session ("admin" middleware); "perm:x" enforces RBAC per endpoint.
  */
 
-Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:20,1')->name('admin.login');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:20,1,admin-login')->name('admin.login');
 
 Route::middleware('admin')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me'])->name('admin.auth.me');
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('admin.auth.logout');
-    Route::post('/auth/password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1')->name('admin.auth.password');
+    Route::post('/auth/password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1,admin-password')->name('admin.auth.password');
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('perm:dashboard.view');
 
@@ -37,6 +38,7 @@ Route::middleware('admin')->group(function () {
     Route::post('/orders/{booking:code}/review', [OrderController::class, 'review'])->middleware('perm:orders.review');
     Route::post('/orders/{booking:code}/status', [OrderController::class, 'updateStatus'])->middleware('perm:orders.manage');
     Route::post('/orders/{booking:code}/payments', [OrderController::class, 'recordPayment'])->middleware('perm:orders.manage');
+    Route::post('/orders/{booking:code}/customer-link', [OrderController::class, 'renewLink'])->middleware('perm:orders.manage');
     Route::post('/orders/{booking:code}/note', [OrderController::class, 'note'])->middleware('perm:orders.review,orders.manage');
     Route::put('/orders/{booking:code}/agent', [AgentController::class, 'assignToOrder'])->middleware('perm:agents.manage');
 
@@ -60,6 +62,7 @@ Route::middleware('admin')->group(function () {
     Route::post('/drivers/{driver}/account', [DriverController::class, 'account'])->middleware('perm:drivers.manage');
     Route::delete('/drivers/{driver}/account', [DriverController::class, 'disableAccount'])->middleware('perm:drivers.manage');
     Route::get('/work-days', [WorkDayController::class, 'index'])->middleware('perm:drivers.manage,drivers.view');
+    Route::put('/work-days/{workDay}', [WorkDayController::class, 'update'])->middleware('perm:drivers.manage');
     Route::post('/work-days/{workDay}/review', [WorkDayController::class, 'review'])->middleware('perm:drivers.manage');
     Route::get('/driver-rules', [WorkDayController::class, 'rules'])->middleware('perm:drivers.manage,drivers.view');
     Route::put('/driver-rules', [WorkDayController::class, 'updateRules'])->middleware('perm:drivers.manage');
@@ -122,6 +125,14 @@ Route::middleware('admin')->group(function () {
     Route::get('/finance/export', [ReportController::class, 'export'])->middleware('perm:finance.export');
     Route::get('/expenses', [ExpenseController::class, 'index'])->middleware('perm:finance.view');
     Route::post('/expenses', [ExpenseController::class, 'store'])->middleware('perm:finance.manage');
+    // Cash collected by drivers
+    Route::get('/driver-cash', [DriverCashController::class, 'index'])->middleware('perm:finance.view,drivers.manage');
+    Route::get('/driver-cash/summary', [DriverCashController::class, 'summary'])->middleware('perm:finance.view,drivers.manage');
+    Route::post('/driver-cash/drivers/{driver}/receive', [DriverCashController::class, 'receiveFromDriver'])->middleware('perm:finance.manage');
+    Route::post('/driver-cash/handovers/{handover}/review', [DriverCashController::class, 'review'])->middleware('perm:finance.manage');
+    Route::get('/driver-cash/handovers/{handover}/slip', [DriverCashController::class, 'slip'])->middleware('perm:finance.view,drivers.manage');
+    Route::post('/driver-cash/payments/{payment}/void', [DriverCashController::class, 'void'])->middleware('perm:finance.manage');
+
     Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->middleware('perm:finance.manage');
     Route::post('/expenses/{expense}/review', [ExpenseController::class, 'review'])->middleware('perm:finance.manage');
     Route::get('/expenses/{expense}/receipt', [ExpenseController::class, 'receipt'])->middleware('perm:finance.view');

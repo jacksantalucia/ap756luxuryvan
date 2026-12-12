@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { googleMapsPinUrl, googleMapsSearchUrl, parseMapsLinkLocally } from '@/lib/maps';
 import type { LatLng } from '@/lib/types';
@@ -46,6 +46,9 @@ export default function LocationField({
   const [open, setOpen] = useState(Boolean(value.mapUrl) && !value.preset);
   const [status, setStatus] = useState<'idle' | 'resolving' | 'error'>('idle');
   const [msg, setMsg] = useState('');
+  // Reading a short link takes a moment: keep what the customer typed meanwhile.
+  const latest = useRef(value);
+  latest.current = value;
 
   const resolve = async (url: string) => {
     const link = url.trim();
@@ -67,14 +70,14 @@ export default function LocationField({
       // place name in it when the link itself carries no coordinates.
       const r = await api.resolveMap(link);
       onChange({
-        address: value.address || r.name || '',
+        address: latest.current.address || r.name || '',
         mapUrl: r.url || link,
         coords: { lat: r.lat, lng: r.lng },
         approximate: r.approximate,
       });
       setStatus('idle');
     } catch (e) {
-      onChange({ ...value, mapUrl: link, coords: null, approximate: false, preset: undefined });
+      onChange({ ...latest.current, mapUrl: link, coords: null, approximate: false, preset: undefined });
       setStatus('error');
       setMsg(
         e instanceof ApiError
@@ -90,7 +93,7 @@ export default function LocationField({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const coords = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) };
-        onChange({ address: value.address || 'ตำแหน่งปัจจุบันของฉัน', mapUrl: googleMapsPinUrl(coords), coords });
+        onChange({ address: latest.current.address || 'ตำแหน่งปัจจุบันของฉัน', mapUrl: googleMapsPinUrl(coords), coords });
         setOpen(true);
         setStatus('idle');
       },

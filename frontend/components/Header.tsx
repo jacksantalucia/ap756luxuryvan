@@ -74,7 +74,10 @@ export default function Header() {
             </Link>
           ))}
         </nav>
-        <Link href="/booking" className="btn btn-sm hn-nav-book">จองรถตู้</Link>
+        <div className="hn-nav-book">
+          <Link href="/my-booking" className="hn-nav-mine" aria-current={path === '/my-booking' ? 'page' : undefined}>การจองของฉัน</Link>
+          <Link href="/booking" className="btn btn-sm">จองรถตู้</Link>
+        </div>
       </div>
     </header>
   );

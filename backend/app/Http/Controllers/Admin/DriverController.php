@@ -80,7 +80,11 @@ class DriverController extends Controller
     public function update(Request $request, Driver $driver)
     {
         $request->merge(['phone' => preg_replace('/[^\d+]/', '', (string) $request->input('phone'))]);
-        $driver->update($request->validate($this->rules()));
+        $data = $request->validate($this->rules());
+        if ($data['status'] === 'inactive' && $driver->status !== 'inactive') {
+            $this->guardUpcomingTrips($driver);
+        }
+        $driver->update($data);
         ActivityLog::record('driver.updated', $driver, "แก้ไขคนขับ {$driver->name}");
 
         return response()->json(['driver' => $driver->load('vehicle')->toAdminArray()]);
@@ -130,8 +134,16 @@ class DriverController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** A driver who stops working must not leave trips assigned to nobody who can see them. */
+    private function guardUpcomingTrips(Driver $driver): void
+    {
+        $codes = $driver->bookings()->whereIn('status', Booking::ACTIVE_STATUSES)->where(fn ($q) => $q->where('pickup_at', '>=', now())->orWhereNotNull('trip_status'))->orderBy('pickup_at')->pluck('code');
+        abort_if($codes->isNotEmpty(), 422, "{$driver->name} ยังมีงานที่มอบหมายไว้ {$codes->count()} งาน (".$codes->take(5)->implode(', ').($codes->count() > 5 ? ' ...' : '').') กรุณาเปลี่ยนคนขับของงานเหล่านี้ก่อน');
+    }
+
     public function destroy(Driver $driver)
     {
+        $this->guardUpcomingTrips($driver);
         if ($driver->bookings()->exists()) {
             // Keep history: deactivate instead of deleting.
             $driver->update(['status' => 'inactive']);
@@ -139,7 +151,13 @@ class DriverController extends Controller
 
             return response()->json(['ok' => true, 'deactivated' => true]);
         }
+        $user = $driver->user()->first();
         $driver->delete();
+        if ($user) {
+            // The Driver Portal account must not stay behind without a driver.
+            $user->tokens()->delete();
+            $user->update(['is_active' => false]);
+        }
         ActivityLog::record('driver.deleted', null, "ลบคนขับ {$driver->name}");
 
         return response()->json(['ok' => true]);

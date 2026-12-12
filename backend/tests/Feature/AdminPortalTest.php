@@ -139,7 +139,7 @@ class AdminPortalTest extends TestCase
             ->assertJsonPath('order.price_status', 'confirmed');
 
         // The customer-facing booking shows the confirmed price.
-        $this->getJson("/api/bookings/{$b->code}")->assertJsonPath('estimated_price', 4600)->assertJsonPath('price_confirmed', true);
+        $this->getJson("/api/bookings/{$b->code}", ['X-Booking-Key' => $b->access_key])->assertJsonPath('estimated_price', 4600)->assertJsonPath('price_confirmed', true);
 
         // A price below what was already paid is refused.
         $this->as($token)->postJson("/api/admin/orders/{$b->code}/review", ['adjustments' => [['label' => 'ลด', 'amount' => -1000]]])->assertStatus(422);

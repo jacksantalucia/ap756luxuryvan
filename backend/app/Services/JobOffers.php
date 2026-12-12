@@ -36,13 +36,17 @@ class JobOffers
     /** Accept or decline; returns the fresh booking. */
     public function respond(Booking $booking, Driver $driver, bool $accept): Booking
     {
-        return DB::transaction(function () use ($booking, $driver, $accept) {
+        $late = false;
+        $result = DB::transaction(function () use ($booking, $driver, $accept, &$late) {
             $b = Booking::whereKey($booking->id)->lockForUpdate()->first();
             abort_unless($b->driver_id === $driver->id, 404);
             abort_if($b->driver_response !== 'pending', 422, $b->driver_response === 'accepted' ? 'รับงานนี้แล้ว' : 'งานนี้ไม่ได้รอการตอบรับ');
+            abort_unless(in_array($b->status, Booking::ACTIVE_STATUSES, true), 422, 'งานนี้ถูกยกเลิกแล้ว');
             if ($b->offer_expires_at && $b->offer_expires_at->isPast()) {
                 $this->release($b, 'expired', $driver);
-                abort(422, 'หมดเวลาตอบรับงานนี้แล้ว');
+                $late = true; // reported after the commit: aborting here would undo the release
+
+                return $b;
             }
 
             if ($accept) {
@@ -54,17 +58,26 @@ class JobOffers
 
             return $b->fresh();
         });
+        abort_if($late, 422, 'หมดเวลาตอบรับงานนี้แล้ว');
+
+        return $result;
     }
 
     /** Releases expired offers (scheduler + whenever dispatch/portal data is read). */
     public function expireStale(): int
     {
         $n = 0;
-        Booking::with('driver')->where('driver_response', 'pending')->where('offer_expires_at', '<', now())->get()
-            ->each(function (Booking $b) use (&$n) {
-                $this->release($b, 'expired', $b->driver);
-                $n++;
+        $ids = Booking::where('driver_response', 'pending')->where('offer_expires_at', '<', now())->pluck('id');
+        foreach ($ids as $id) {
+            // Check again under a lock: the driver may accept, or another request may release it, at the same moment.
+            DB::transaction(function () use ($id, &$n) {
+                $b = Booking::whereKey($id)->where('driver_response', 'pending')->where('offer_expires_at', '<', now())->lockForUpdate()->first();
+                if ($b) {
+                    $this->release($b, 'expired', Driver::find($b->driver_id));
+                    $n++;
+                }
             });
+        }
 
         return $n;
     }

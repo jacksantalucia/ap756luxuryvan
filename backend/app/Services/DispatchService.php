@@ -30,10 +30,29 @@ class DispatchService
             ->where('id', '!=', $booking->id)
             ->whereIn('status', Booking::ACTIVE_STATUSES)
             ->where('pickup_at', '<', $end)
-            ->where('pickup_at', '>', $start->copy()->subDays(3)) // trips can't be longer than this
+            // Trips without an end time last hours, so 3 days back is plenty; long rentals are matched by their end.
+            ->where(fn ($q) => $q->where('pickup_at', '>', $start->copy()->subDays(3))->orWhere('return_at', '>', $start))
             ->get()
             ->filter(fn (Booking $b) => $b->endsAt()->gt($start))
             ->values();
+    }
+
+    /** Why this driver should not take the trip, apart from overlapping jobs. */
+    public function personalBlockers(Driver $d, Booking $booking): array
+    {
+        $blockers = [];
+        if ($d->status === 'off') {
+            $blockers[] = 'ลางาน/หยุด';
+        }
+        if ($d->license_expiry && $d->license_expiry->lt($booking->pickup_at->copy()->startOfDay())) {
+            $blockers[] = 'ใบขับขี่หมดอายุ';
+        }
+        // "พร้อมรับงาน" switch in the Driver Portal applies to today's trips.
+        if (! $d->is_available && $booking->pickup_at->copy()->timezone(config('app.timezone'))->isToday()) {
+            $blockers[] = 'ปิดรับงานอยู่ (Driver Portal)';
+        }
+
+        return $blockers;
     }
 
     public function suggest(Booking $booking): array
@@ -49,18 +68,7 @@ class DispatchService
 
         return $drivers->map(function (Driver $d) use ($booking, $dayTrips) {
             $reasons = [];
-            $blockers = [];
-
-            if ($d->status === 'off') {
-                $blockers[] = 'ลางาน/หยุด';
-            }
-            if ($d->license_expiry && $d->license_expiry->lt($booking->pickup_at->copy()->startOfDay())) {
-                $blockers[] = 'ใบขับขี่หมดอายุ';
-            }
-            // "พร้อมรับงาน" switch in the Driver Portal applies to today's trips.
-            if (! $d->is_available && $booking->pickup_at->copy()->timezone(config('app.timezone'))->isToday()) {
-                $blockers[] = 'ปิดรับงานอยู่ (Driver Portal)';
-            }
+            $blockers = $this->personalBlockers($d, $booking);
             $conflicts = $this->conflicts($d->id, $booking);
             foreach ($conflicts as $c) {
                 $blockers[] = "ติดงาน {$c->code} ".$c->pickup_at->timezone(config('app.timezone'))->format('H:i').'–'.$c->endsAt()->timezone(config('app.timezone'))->format('H:i');

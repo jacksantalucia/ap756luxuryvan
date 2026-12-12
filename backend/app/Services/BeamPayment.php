@@ -28,7 +28,7 @@ class BeamPayment
     public function createPaymentLink(Payment $payment, Booking $booking): array
     {
         $frontend = rtrim(config('services.frontend_url'), '/');
-        $returnUrl = "{$frontend}/booking/{$booking->code}?payment={$payment->id}";
+        $returnUrl = "{$frontend}{$booking->customerPath()}&payment={$payment->id}";
 
         if ($this->isMock()) {
             return [

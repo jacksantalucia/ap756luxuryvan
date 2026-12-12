@@ -7,10 +7,12 @@ use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Models\Driver;
 use App\Models\Expense;
+use App\Models\Payment;
 use App\Models\TripEvent;
 use App\Models\TripMedia;
 use App\Models\Vehicle;
 use App\Models\WorkDay;
+use App\Services\DriverCash;
 use App\Services\DriverRules;
 use App\Services\JobOffers;
 use Illuminate\Http\Request;
@@ -76,16 +78,21 @@ class PortalController extends Controller
             'passengers' => $b->passengers,
             'customer_name' => $b->customer_name,
             'vehicle' => $b->vehicle?->name,
+            'outstanding' => $b->outstandingAmount(), // to collect in cash unless the customer pays online
+            'price_confirmed' => $b->price_status === 'confirmed',
+            'uncollected_reason' => $b->uncollected_reason,
             'is_cancelled' => in_array($b->status, [Booking::STATUS_CANCELLED, Booking::STATUS_EXPIRED], true),
         ];
         if ($full) {
             $contact = $this->canSeeContact($b);
+            $cash = $b->payments()->where('driver_id', $b->driver_id)->where('method', 'cash')->where('status', Payment::STATUS_PAID)->latest('paid_at')->first();
             $data += [
+                'pay_path' => $b->customerPath('payment'), // the customer pays on the driver's phone
+                'cash_collected' => $cash ? ['amount' => $cash->amountBaht(), 'at' => $cash->paid_at?->toIso8601String()] : null,
                 'phone' => $contact ? $b->phone : null,
                 'note' => $b->note,
                 'pickup_lat' => $b->pickup_lat, 'pickup_lng' => $b->pickup_lng, 'pickup_map_url' => $b->pickup_map_url,
                 'dropoff_lat' => $b->dropoff_lat, 'dropoff_lng' => $b->dropoff_lng, 'dropoff_map_url' => $b->dropoff_map_url,
-                'outstanding' => $b->outstandingAmount(),
                 'odometer_start' => $b->odometer_start,
                 'odometer_end' => $b->odometer_end,
                 'events' => $b->tripEvents->map(fn (TripEvent $e) => ['status' => $e->status, 'at' => $e->created_at?->toIso8601String(), 'odometer' => $e->odometer]),
@@ -105,16 +112,24 @@ class PortalController extends Controller
         $tz = $this->tz();
         $day = now($tz);
 
-        $offers = Booking::with('vehicle')->where('driver_id', $d->id)->where('driver_response', 'pending')->orderBy('pickup_at')->get();
+        $offers = Booking::with('vehicle')->where('driver_id', $d->id)->where('driver_response', 'pending')->whereIn('status', Booking::ACTIVE_STATUSES)->orderBy('pickup_at')->get();
         $today = Booking::with('vehicle')->where('driver_id', $d->id)->where('driver_response', 'accepted')
-            ->whereIn('status', [...Booking::ACTIVE_STATUSES, Booking::STATUS_COMPLETED])
-            ->whereBetween('pickup_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])->orderBy('pickup_at')->get();
+            ->where(fn ($q) => $q
+                // Cancelled jobs stay on today's list, marked as cancelled, so they do not vanish without a word.
+                ->where(fn ($x) => $x->whereBetween('pickup_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+                    ->whereIn('status', [...Booking::ACTIVE_STATUSES, Booking::STATUS_COMPLETED, Booking::STATUS_CANCELLED]))
+                // Night and multi-day trips stay here until they are closed, also after midnight.
+                ->orWhere(fn ($x) => $x->where('pickup_at', '<', $day->copy()->startOfDay())->whereIn('status', Booking::ACTIVE_STATUSES)
+                    ->where(fn ($y) => $y->whereIn('trip_status', ['started', 'arrived', 'picked_up', 'dropped_off'])
+                        ->orWhere(fn ($z) => $z->whereNull('trip_status')->where(fn ($e) => $e->where('return_at', '>', now())->orWhere('pickup_at', '>', now()->subHours(12)))))))
+            ->orderBy('pickup_at')->get();
         $upcoming = Booking::with('vehicle')->where('driver_id', $d->id)->where('driver_response', 'accepted')
             ->whereIn('status', Booking::ACTIVE_STATUSES)
             ->whereBetween('pickup_at', [$day->copy()->addDay()->startOfDay(), $day->copy()->addDays(7)->endOfDay()])->orderBy('pickup_at')->limit(10)->get();
         $work = $this->today($d);
 
         return response()->json([
+            'cash_held' => DriverCash::held($d->id)->get()->sum(fn ($p) => $p->amountBaht()),
             'driver' => ['name' => $d->name, 'nickname' => $d->nickname, 'is_available' => (bool) $d->is_available],
             'vehicle_today' => [
                 'vehicle_id' => $work?->vehicle_id ?? $d->vehicle_id,
@@ -128,7 +143,6 @@ class PortalController extends Controller
             'offers' => $offers->map(fn ($b) => $this->jobCard($b)),
             'today' => $today->map(fn ($b) => $this->jobCard($b)),
             'upcoming' => $upcoming->map(fn ($b) => $this->jobCard($b)),
-            'clocked_in' => (bool) ($work?->clock_in && ! $work?->clock_out),
             'vehicles' => Vehicle::where('is_active', true)->orderBy('sort')->get(['id', 'brand', 'model', 'slug'])->map(fn ($v) => ['id' => $v->id, 'name' => $v->name, 'slug' => $v->slug]),
         ]);
     }
@@ -180,27 +194,31 @@ class PortalController extends Controller
             'lng' => ['nullable', 'numeric', 'between:-180,180'],
             'odometer' => ['nullable', 'integer', 'between:0,9999999'],
             'note' => ['nullable', 'string', 'max:255'],
+            'uncollected_reason' => ['nullable', 'string', 'max:200'],
         ]);
         $b = $this->job($request, $code);
         $d = $this->driver($request);
 
         abort_if($b->driver_response !== 'accepted', 422, 'กรุณากดรับงานก่อน');
         abort_if(in_array($b->status, [Booking::STATUS_CANCELLED, Booking::STATUS_EXPIRED], true), 422, 'งานนี้ถูกยกเลิกแล้ว');
-        abort_if($b->trip_status === 'closed', 422, 'ปิดงานนี้ไปแล้ว');
+        abort_if($b->trip_status === 'closed' || $b->status === Booking::STATUS_COMPLETED, 422, 'ปิดงานนี้ไปแล้ว');
         $expected = TripEvent::STEPS[$b->trip_status ? array_search($b->trip_status, TripEvent::STEPS, true) + 1 : 0];
         abort_if($data['status'] !== $expected, 422, 'กรุณาทำตามลำดับ: ขั้นถัดไปคือ “'.TripEvent::LABELS[$expected].'”');
         abort_if($expected === 'started' && $b->pickup_at->gt(now()->addHours(12)), 422, 'ยังไม่ถึงเวลาเริ่มงานนี้');
         // Each step needs its photos first (see TripMedia::STEP_PHOTOS).
         $missing = TripMedia::missingFor($b, $expected);
         abort_if($missing, 422, 'กรุณาถ่ายรูปก่อน: '.implode(', ', $missing));
+        // No trip is closed with a balance by accident: collect it, let the customer pay online, or say why not.
+        $uncollected = $expected === 'closed' && $b->outstandingAmount() > 0 ? trim((string) ($data['uncollected_reason'] ?? '')) : null;
+        abort_if($uncollected === '', 422, 'ลูกค้ายังค้างชำระ '.number_format($b->outstandingAmount()).' บาท กรุณารับเงินหรือระบุเหตุผลก่อนปิดงาน');
         // The odometer is no longer asked for; a reading that is sent is still checked.
         if (isset($data['odometer']) && $b->odometer_start && in_array($expected, ['dropped_off', 'closed'], true) && $data['odometer'] < $b->odometer_start) {
             abort(422, 'เลขไมล์น้อยกว่าตอนรับผู้โดยสาร');
         }
 
-        DB::transaction(function () use ($b, $d, $data, $expected) {
+        DB::transaction(function () use ($b, $d, $data, $expected, $uncollected) {
             TripEvent::create(['booking_id' => $b->id, 'driver_id' => $d->id, 'status' => $expected] + array_intersect_key($data, array_flip(['lat', 'lng', 'odometer', 'note'])));
-            $update = ['trip_status' => $expected];
+            $update = ['trip_status' => $expected] + ($uncollected ? ['uncollected_reason' => $uncollected] : []);
             if ($expected === 'picked_up' && isset($data['odometer'])) {
                 $update['odometer_start'] = $data['odometer'];
             }
@@ -208,14 +226,14 @@ class PortalController extends Controller
                 $update['odometer_end'] = $data['odometer'];
             }
             // Closing the trip completes the booking (same rule as the back office).
-            if ($expected === 'closed' && in_array($b->status, [Booking::STATUS_CONFIRMED, Booking::STATUS_PAID, Booking::STATUS_DEPOSIT_PAID], true)) {
+            if ($expected === 'closed' && in_array($b->status, Booking::ACTIVE_STATUSES, true)) {
                 $update['status'] = Booking::STATUS_COMPLETED;
             }
             $b->update($update);
             // Work time follows the trip: from the customer's pick-up time to closing the job.
             DriverRules::syncTrip($b, $expected);
         });
-        ActivityLog::record('driver.trip_'.$expected, $b, "{$d->name}: ".TripEvent::LABELS[$expected]);
+        ActivityLog::record('driver.trip_'.$expected, $b, "{$d->name}: ".TripEvent::LABELS[$expected].($uncollected ? ' · เก็บเงินไม่ได้ '.number_format($b->outstandingAmount())." บาท: $uncollected" : ''));
 
         return $this->show($request, $code);
     }
@@ -232,7 +250,7 @@ class PortalController extends Controller
         $b = $this->job($request, $code);
         abort_if($b->driver_response !== 'accepted', 422, 'กรุณากดรับงานก่อน');
         abort_if(! $b->trip_status, 422, 'กรุณากดเริ่มงานก่อน');
-        abort_if($b->trip_status === 'closed', 422, 'ปิดงานนี้ไปแล้ว');
+        abort_if($b->trip_status === 'closed' || $b->status === Booking::STATUS_COMPLETED, 422, 'ปิดงานนี้ไปแล้ว');
         // Photos belong to the step the driver is about to confirm.
         $next = TripEvent::STEPS[array_search($b->trip_status, TripEvent::STEPS, true) + 1];
         abort_if(TripMedia::stepOf($data['kind']) !== $next, 422, 'รูปนี้ไม่ใช่ของขั้นตอนปัจจุบัน');
@@ -283,6 +301,7 @@ class PortalController extends Controller
     {
         $d = $this->driver($request);
         $tz = $this->tz();
+        $request->validate(['date' => ['nullable', 'date']]);
         $date = $request->query('date') ? Carbon::parse($request->query('date'), $tz) : now($tz);
         $list = Expense::with('booking:id,code')->where('driver_id', $d->id)->where('from_driver', true)->whereDate('spent_on', $date->toDateString())->latest('id')->get();
         $jobs = Booking::where('driver_id', $d->id)->where('driver_response', 'accepted')
@@ -356,11 +375,10 @@ class PortalController extends Controller
         $tz = $this->tz();
         $now = now($tz);
         $rules = DriverRules::get();
+        DriverRules::rollOver($d->id);
         $today = $this->today($d);
-        if ($today && $today->clock_in && ! $today->clock_out) {
-            DriverRules::settle($today); // live preview, not saved
-            $today->status = 'open';
-        }
+        $isOpen = fn (?WorkDay $w) => $w && $w->clock_in && ! $w->clock_out;
+        $todayCard = $isOpen($today) ? ['clock_out' => null, 'status' => 'open'] + DriverRules::preview($today)->toPortalArray() : $today?->toPortalArray();
 
         $weekStart = $now->copy()->startOfWeek(Carbon::MONDAY);
         $rows = WorkDay::where('driver_id', $d->id)->whereBetween('work_date', [$weekStart->toDateString(), $weekStart->copy()->addDays(6)->toDateString()])->get()->keyBy(fn ($w) => $w->work_date->toDateString());
@@ -369,12 +387,12 @@ class PortalController extends Controller
         foreach (range(0, 6) as $i) {
             $date = $weekStart->copy()->addDays($i)->toDateString();
             $w = $rows[$date] ?? null;
-            $worked = $w?->workedMinutes() ?? 0;
+            $worked = ($isOpen($w) ? DriverRules::preview($w) : $w)?->workedMinutes() ?? 0;
             $week[] = ['date' => $date, 'regular' => min($worked, $cap), 'ot' => max(0, $worked - $cap), 'is_today' => $date === $now->toDateString()];
         }
 
         return response()->json([
-            'today' => $today?->toPortalArray(),
+            'today' => $todayCard,
             'rules' => $rules,
             'week' => $week,
             'week_total' => array_sum(array_map(fn ($x) => $x['regular'] + $x['ot'], $week)),

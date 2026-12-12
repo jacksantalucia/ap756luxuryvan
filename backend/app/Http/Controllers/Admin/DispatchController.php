@@ -61,9 +61,13 @@ class DispatchController extends Controller
                 return response()->json(['message' => 'คนขับคนนี้ไม่ได้ทำงานแล้ว'], 422);
             }
             $conflicts = $dispatch->conflicts($driver->id, $booking);
-            if ($conflicts->isNotEmpty() && ! ($data['force'] ?? false)) {
+            $problems = $dispatch->personalBlockers($driver, $booking);
+            if ($conflicts->isNotEmpty()) {
+                $problems[] = 'มีงานทับซ้อน: '.$conflicts->pluck('code')->implode(', ');
+            }
+            if ($problems && ! ($data['force'] ?? false)) {
                 return response()->json([
-                    'message' => "{$driver->name} มีงานทับซ้อน: ".$conflicts->pluck('code')->implode(', '),
+                    'message' => "{$driver->name} ".implode(' · ', $problems),
                     'code' => 'conflict',
                     'conflicts' => $conflicts->map->toAdminArray(),
                 ], 409);
@@ -73,7 +77,7 @@ class DispatchController extends Controller
         $old = $booking->driver?->name;
         // Drivers with a portal account must accept the job; others are accepted immediately.
         app(JobOffers::class)->offer($booking, $driver);
-        ActivityLog::record('dispatch.assigned', $booking, $driver ? "มอบหมาย {$driver->name}".($old ? " (แทน {$old})" : '').(($data['force'] ?? false) ? ' [ยืนยันแม้งานทับซ้อน]' : '') : "ยกเลิกการมอบหมาย {$old}");
+        ActivityLog::record('dispatch.assigned', $booking, $driver ? "มอบหมาย {$driver->name}".($old ? " (แทน {$old})" : '').(($data['force'] ?? false) ? ' [ยืนยันแม้คนขับไม่ว่าง]' : '') : "ยกเลิกการมอบหมาย {$old}");
 
         return response()->json(['order' => $booking->fresh(['vehicle', 'driver', 'customer'])->toAdminArray()]);
     }

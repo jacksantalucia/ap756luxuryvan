@@ -18,6 +18,8 @@ services:
       DB_HOST: db
       FRONTEND_URL: http://localhost:3000
       APP_URL: http://localhost:8000
+      # The website proxies Back office and Driver Portal calls: trust its container to read the real visitor IP.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
       ADMIN_API_PREFIX: ${ADMIN_API_PREFIX:-admin}
     ports: ["8000:8000"]
     depends_on:

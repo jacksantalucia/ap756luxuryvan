@@ -15,7 +15,7 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   perm: string[];
-  badge?: 'review' | 'unread' | 'tickets' | 'agents' | 'commissions';
+  badge?: 'review' | 'unread' | 'tickets' | 'agents' | 'commissions' | 'cash';
 }
 
 const NAV: { title: string; items: NavItem[] }[] = [
@@ -31,6 +31,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: ap('/drivers'), label: 'คนขับรถ', icon: <IWheel />, perm: ['drivers.view'] },
       { href: ap('/customers'), label: 'ลูกค้า', icon: <IUsers />, perm: ['customers.view'] },
       { href: ap('/approvals'), label: 'อนุมัติ OT / ค่าใช้จ่าย', icon: <IHistory />, perm: ['drivers.manage', 'finance.manage'] },
+      { href: ap('/driver-cash'), label: 'เงินสดจากคนขับ', icon: <IMoney />, perm: ['finance.view', 'drivers.manage'], badge: 'cash' },
     ],
   },
   {
@@ -77,6 +78,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/tickets/, 'Ticket จากแชท'],
   [/^\/agents/, 'Agents'],
   [/^\/commissions/, 'ค่าคอมมิชชั่น'],
+  [/^\/driver-cash/, 'เงินสดจากคนขับ'],
   [/^\/approvals/, 'อนุมัติ OT / ค่าใช้จ่าย'],
   [/^\/drivers/, 'คนขับรถ'],
   [/^\/finance/, 'การเงิน / บัญชี'],
@@ -144,6 +146,16 @@ function Frame({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('agents:refresh', load);
   }, [session, can, path]);
 
+  // Cash from drivers: handovers to count, overdue cash and trips closed with a balance.
+  const [cashTodo, setCashTodo] = useState<number | null>(null);
+  useEffect(() => {
+    if (!session || !can('finance.view', 'drivers.manage')) return;
+    const load = () => api.get<{ todo: number }>('/driver-cash/summary').then((r) => setCashTodo(r.todo)).catch(() => {});
+    load();
+    window.addEventListener('cash:refresh', load);
+    return () => window.removeEventListener('cash:refresh', load);
+  }, [session, can, path]);
+
   if (!session) return <Loading label="กำลังตรวจสอบสิทธิ์…" />;
 
   const isOn = (href: string) => (href === ap() ? path === ap() : path === href || path.startsWith(href + '/')) && !(href === ap('/it') && path !== ap('/it'));
@@ -172,6 +184,7 @@ function Frame({ children }: { children: ReactNode }) {
                   <Link key={i.href} href={i.href} className={isOn(i.href) ? 'on' : ''} aria-current={isOn(i.href) ? 'page' : undefined}>
                     {i.icon}
                     <span>{i.label}</span>
+                    {i.badge === 'cash' && cashTodo ? <span className="count" title="รอตรวจรับ เลยกำหนด หรือเก็บไม่ได้">{cashTodo}</span> : null}
                     {i.badge === 'review' && reviewCount ? <span className="count" title="รอยืนยันราคา">{reviewCount}</span> : null}
                     {i.badge === 'unread' && unread ? <span className="count" title="ข้อความยังไม่ได้อ่าน">{unread}</span> : null}
                     {i.badge === 'tickets' && tickets ? <span className="count" title="Ticket ที่ยังไม่เสร็จ">{tickets}</span> : null}

@@ -50,7 +50,7 @@ class CustomerController extends Controller
     {
         $q = $this->statsQuery();
         if ($s = trim((string) $request->query('q'))) {
-            $digits = preg_replace('/\D/', '', $s);
+            $digits = preg_match('/^[\d\s+()-]+$/', $s) ? preg_replace('/\D/', '', $s) : ''; // only when it looks like a phone number
             $q->where(fn ($w) => $w->where('name', 'ilike', "%$s%")->orWhere('company', 'ilike', "%$s%")->orWhere('email', 'ilike', "%$s%")
                 ->when($digits !== '', fn ($w) => $w->orWhere('phone', 'like', "%$digits%")));
         }

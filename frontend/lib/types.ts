@@ -53,6 +53,11 @@ export interface Quote {
 
 export interface Booking {
   code: string;
+  /** Secret part of the customer's link. */
+  key: string;
+  trip_status: string | null;
+  /** Set once the driver accepted, until the trip is over; the phone only from the day before. */
+  driver: { name: string; plate: string | null; phone: string | null } | null;
   status: 'pending_payment' | 'deposit_paid' | 'paid' | 'confirmed' | 'completed' | 'cancelled' | 'expired';
   customer_name: string;
   phone: string;
@@ -73,6 +78,8 @@ export interface Booking {
   paid_amount: number;
   outstanding: number;
   deposit: number;
+  /** Unpaid bookings are released after this time (null once paid). */
+  pay_by?: string | null;
   vehicle: Vehicle;
-  payments: { id: number; method: string; plan: string; amount: number; status: string; paid_at: string | null }[];
+  payments: { id: number; by_driver?: boolean; method: string; plan: string; amount: number; status: string; paid_at: string | null }[];
 }

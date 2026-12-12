@@ -436,6 +436,13 @@ a.li:hover { background: var(--row-hover-red); }
   .kv dd { margin-bottom: 8px; }
   .ph h2 { font-size: 19px; }
   .toolbar .search { max-width: none; flex-basis: 100%; }
+  .toolbar .seg { max-width: 100%; overflow-x: auto; }
+  .toolbar .seg button { white-space: nowrap; }
+  .ib-head .grow { min-width: 0; }
+  .ib-head .grow .row { flex-wrap: wrap; row-gap: 0; }
+  .ib-head select { max-width: 92px; }
+  .ai-status { flex-wrap: wrap; }
+  .ai-status .grow { flex-basis: calc(100% - 70px); }
   .modal-b { padding: 16px; }
   .toast-wrap { left: 16px; right: 16px; }
 }
@@ -763,7 +770,7 @@ html[data-admin-theme="light"] .theme-switch span { transform: translateX(28px);
 }
 
 /* ---------- Agent Program ---------- */
-.ag-split { display: grid; gap: 14px; align-items: start; }
+.ag-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; } /* 0 minimum: the wide table scrolls inside its card on a phone */
 @media (min-width: 1180px) { .ag-split { grid-template-columns: minmax(0, 1fr) 360px; } .ag-detail { position: sticky; top: 76px; } }
 .tbl tr.sel td { background: var(--red-soft); }
 .ag-code { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: 12px; background: var(--grey-soft); padding: 2px 7px; border-radius: 6px; white-space: nowrap; }

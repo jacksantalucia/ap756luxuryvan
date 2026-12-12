@@ -3,17 +3,20 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { DriverCard, NextSteps, TripProgress } from '@/components/AfterBooking';
+import BookingUnlock from '@/components/BookingUnlock';
 import { ContactGrid } from '@/components/ContactLinks';
 import { IconCheck, IconClock, IconPin } from '@/components/Icons';
 import Van3D from '@/components/Van3D';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { forgetTrip, keyFor, saveTrip, tripHref } from '@/lib/myTrips';
 import { baht } from '@/lib/pricing';
 import type { Booking } from '@/lib/types';
 
 const STATUS: Record<Booking['status'], { label: string; tone: 'ok' | 'warn' | 'bad' }> = {
   pending_payment: { label: 'รอชำระเงิน', tone: 'warn' },
-  deposit_paid: { label: 'ชำระมัดจำแล้ว · ยืนยันการจอง', tone: 'ok' },
-  paid: { label: 'ชำระเงินครบแล้ว · ยืนยันการจอง', tone: 'ok' },
+  deposit_paid: { label: 'ชำระมัดจำแล้ว', tone: 'ok' },
+  paid: { label: 'ชำระเงินครบแล้ว', tone: 'ok' },
   confirmed: { label: 'ยืนยันการจองแล้ว', tone: 'ok' },
   completed: { label: 'เดินทางเสร็จสิ้น', tone: 'ok' },
   cancelled: { label: 'ยกเลิกแล้ว', tone: 'bad' },
@@ -25,31 +28,65 @@ function BookingStatus({ code }: { code: string }) {
   const returnedFromPayment = params.has('payment');
   const [b, setB] = useState<Booking | null>(null);
   const [error, setError] = useState('');
+  const [gaveUp, setGaveUp] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const key = useRef('');
   const polls = useRef(0);
+
+  /** The payment the customer just came back from is still unconfirmed (first payment or the balance). */
+  const paymentId = params.get('payment');
+  const isPending = (d: Booking) => {
+    if (!returnedFromPayment || d.outstanding <= 0 || ['cancelled', 'expired'].includes(d.status)) return false;
+    const p = d.payments?.find((x) => String(x.id) === paymentId);
+    return p ? p.status === 'pending' : d.status === 'pending_payment';
+  };
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const load = async () => {
       try {
-        const data = await api.booking(code);
+        key.current ||= keyFor(code);
+        const data = await api.booking(code, key.current);
         setB(data);
+        setError('');
+        saveTrip(data);
         // Beam confirms via webhook; poll briefly after returning from checkout.
-        if (returnedFromPayment && data.status === 'pending_payment' && polls.current++ < 30) {
-          timer = setTimeout(load, 4000);
+        if (isPending(data)) {
+          if (polls.current++ < 30) timer = setTimeout(load, 4000);
+          else setGaveUp(true);
         }
-      } catch {
-        setError('ไม่พบการจองนี้');
+      } catch (e) {
+        // No key, or staff replaced the link: ask for the phone number.
+        if (e instanceof ApiError && e.status === 403) {
+          forgetTrip(code);
+          return setLocked(true);
+        }
+        setError('โหลดข้อมูลไม่สำเร็จ กำลังลองใหม่…');
+        if (polls.current++ < 30) timer = setTimeout(load, 4000);
       }
     };
     load();
     return () => clearTimeout(timer);
-  }, [code, returnedFromPayment]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, paymentId, locked]);
 
-  if (error) return <div className="container page-pad"><p className="err">{error}</p></div>;
+  if (locked) {
+    return (
+      <div className="container page-pad status-page">
+        <BookingUnlock code={code} onOpen={(d) => { key.current = d.key; setB(d); setLocked(false); }} />
+      </div>
+    );
+  }
+
+  if (error && !b) return <div className="container page-pad"><p className="err">{error}</p></div>;
   if (!b) return <div className="container page-pad mut">กำลังโหลด…</div>;
 
   const st = STATUS[b.status];
-  const waiting = returnedFromPayment && b.status === 'pending_payment';
+  const paid = b.paid_amount > 0 && ['deposit_paid', 'paid', 'confirmed', 'completed'].includes(b.status);
+  const ahead = paid && b.status !== 'completed' && !b.trip_status;
+  const unconfirmed = isPending(b);
+  const waiting = unconfirmed && !gaveUp;
+  const failed = b.outstanding > 0 && b.payments?.some((p) => String(p.id) === paymentId && ['failed', 'expired'].includes(p.status));
   const fmt = (s: string) => new Date(s).toLocaleString('th-TH', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
 
   return (
@@ -62,6 +99,18 @@ function BookingStatus({ code }: { code: string }) {
           <b>{waiting ? 'กำลังตรวจสอบการชำระเงิน…' : st.label}</b>
         </div>
       </div>
+
+      {waiting && (
+        <p className="mut small center">
+          หน้านี้จะอัปเดตเองเมื่อได้รับยืนยัน · ยังไม่ได้ชำระ? <Link href={tripHref(b, 'payment')} className="rd">กลับไปชำระเงิน</Link>
+        </p>
+      )}
+      {unconfirmed && gaveUp && <div className="alert">ยังไม่ได้รับยืนยันการชำระเงิน หากชำระแล้วกรุณาติดต่อทีมงานพร้อมหมายเลขการจอง {b.code}</div>}
+      {failed && <div className="alert">การชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>}
+
+      {ahead && !waiting && <NextSteps b={b} />}
+      {paid && <TripProgress b={b} />}
+      {b.driver && <DriverCard d={b.driver} />}
 
       <div className="card pad">
         <Van3D slug={b.vehicle.slug} body={b.vehicle.body_style} color={b.vehicle.color} height={150} hint={false} />
@@ -90,13 +139,17 @@ function BookingStatus({ code }: { code: string }) {
 
       <div className="card pad">
         <ul className="lines">
-          {b.price_breakdown.map((l) => <li key={l.label}><span>{l.label}</span><span>{baht(l.amount)}</span></li>)}
+          {b.price_breakdown.map((l, i) => <li key={i}><span>{l.label}</span><span>{baht(l.amount)}</span></li>)}
         </ul>
         <div className="row total"><b>{b.price_confirmed ? 'ราคาสุทธิ (ยืนยันแล้ว)' : 'ราคาประมาณการ'}</b><b className="big">{baht(b.estimated_price)}</b></div>
         <div className="row"><span className="mut small">ชำระแล้ว</span><span className="ok">{baht(b.paid_amount)}</span></div>
+        {b.payments?.filter((p) => p.by_driver && p.status === 'paid' && p.paid_at).map((p) => (
+          <div className="mut xs" key={p.id}>คนขับรับเงินสดแล้ว {baht(p.amount)} · {new Date(p.paid_at!).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' })}</div>
+        ))}
         <div className="row"><span className="mut small">คงเหลือ</span><span>{baht(b.outstanding)}</span></div>
+        {b.outstanding > 0 && paid && <p className="mut xs" style={{ marginTop: 8 }}>ส่วนที่เหลือจ่ายออนไลน์ได้ทุกเมื่อ หรือจ่ายเงินสดกับคนขับในวันเดินทาง</p>}
         {b.outstanding > 0 && !['cancelled', 'expired'].includes(b.status) && !waiting && (
-          <Link href={`/payment/${b.code}`} className="btn" style={{ marginTop: 12 }}>
+          <Link href={tripHref(b, 'payment')} className="btn" style={{ marginTop: 12 }}>
             {b.paid_amount > 0 ? 'ชำระส่วนที่เหลือ' : 'ชำระเงิน'}
           </Link>
         )}

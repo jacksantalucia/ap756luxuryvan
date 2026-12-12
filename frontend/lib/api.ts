@@ -56,10 +56,12 @@ export const api = {
   resolveMap: (url: string) => request<LatLng & { name: string | null; url: string; approximate: boolean }>('/maps/resolve', { method: 'POST', body: JSON.stringify({ url }) }),
   quote: (input: TripInput) => request<{ quotes: Quote[] }>('/quote', { method: 'POST', body: JSON.stringify(input) }),
   createBooking: (input: Record<string, unknown>) => request<Booking>('/bookings', { method: 'POST', body: JSON.stringify(input) }),
-  booking: (code: string) => request<Booking>(`/bookings/${encodeURIComponent(code)}`, { cache: 'no-store' }),
-  pay: (code: string, method: 'card' | 'qr_promptpay', plan: 'deposit' | 'full') =>
+  booking: (code: string, key: string) => request<Booking>(`/bookings/${encodeURIComponent(code)}`, { cache: 'no-store', headers: { 'X-Booking-Key': key } }),
+  lookup: (code: string, phone: string) => request<Booking>('/bookings/lookup', { method: 'POST', body: JSON.stringify({ code, phone }) }),
+  pay: (code: string, key: string, method: 'card' | 'qr_promptpay', plan: 'deposit' | 'full') =>
     request<{ payment_id: number; amount: number; checkout_url: string; mock: boolean }>(`/bookings/${encodeURIComponent(code)}/payments`, {
       method: 'POST',
+      headers: { 'X-Booking-Key': key },
       body: JSON.stringify({ method, plan }),
     }),
   mockComplete: (paymentId: string) => request<{ ok: boolean; booking: string }>(`/payments/${encodeURIComponent(paymentId)}/mock-complete`, { method: 'POST' }),

@@ -50,11 +50,11 @@ class BookingCreator
             'service_type' => $data['service_type'],
             'rental_type' => $data['rental_type'],
             'pickup_address' => $data['pickup_address'],
-            'pickup_map_url' => $data['pickup_map_url'] ?? null,
+            'pickup_map_url' => $this->mapLink($data['pickup_map_url'] ?? null, $from),
             'pickup_lat' => $from['lat'] ?? null,
             'pickup_lng' => $from['lng'] ?? null,
             'dropoff_address' => $data['dropoff_address'],
-            'dropoff_map_url' => $data['dropoff_map_url'] ?? null,
+            'dropoff_map_url' => $this->mapLink($data['dropoff_map_url'] ?? null, $to),
             'dropoff_lat' => $to['lat'] ?? null,
             'dropoff_lng' => $to['lng'] ?? null,
             'pickup_at' => $pickupAt,
@@ -67,5 +67,11 @@ class BookingCreator
             'status' => Booking::STATUS_PENDING_PAYMENT,
             ...$extra,
         ]);
+    }
+
+    /** Keeps only a real web link; typed coordinates become a Google Maps link. */
+    private function mapLink(?string $pasted, ?array $pin): ?string
+    {
+        return Booking::webLink($pasted) ?? ($pin ? "https://www.google.com/maps/search/?api=1&query={$pin['lat']},{$pin['lng']}" : null);
     }
 }

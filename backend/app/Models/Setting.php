@@ -47,6 +47,7 @@ class Setting extends Model
             'ot_rate' => 150,            // THB per OT hour
             'allowance' => 200,          // out-of-town allowance per day
             'allowance_min_km' => 100,   // a trip this long (or a daily rental) earns the allowance
+            'cash_due_days' => 1,        // working days to hand over cash collected from customers
         ],
         // Omnichannel: which channels are on, and the customer notification for each booking event.
         // Placeholders: {name} {code} {vehicle} {pickup_at} {pickup} {dropoff} {total} {paid}
@@ -61,7 +62,7 @@ class Setting extends Model
         ],
         'omni_notify' => [
             'booking_created' => ['enabled' => true, 'template' => 'สวัสดีคุณ{name} AP756 ได้รับการจองเลขที่ {code} แล้ว ({vehicle} · {pickup_at}) ยอด {total} ชำระเงินได้ที่ {link}'],
-            'payment_received' => ['enabled' => true, 'template' => 'ได้รับชำระเงินการจอง {code} แล้ว ชำระแล้ว {paid} คงเหลือ {outstanding} ขอบคุณค่ะ'],
+            'payment_received' => ['enabled' => true, 'template' => 'ได้รับชำระเงินการจอง {code} แล้ว ชำระแล้ว {paid} คงเหลือ {outstanding} ดูการจองได้ที่ {link} ขอบคุณค่ะ'],
             'price_confirmed' => ['enabled' => true, 'template' => 'ยืนยันราคาการจอง {code} แล้ว ราคาสุทธิ {total} ดูรายละเอียด {link}'],
             'booking_confirmed' => ['enabled' => true, 'template' => 'ยืนยันการจอง {code} เรียบร้อย รับวันที่ {pickup_at} ที่ {pickup}'],
             'driver_assigned' => ['enabled' => true, 'template' => 'คนขับของคุณสำหรับการจอง {code}: {driver} โทร {driver_phone} · {vehicle} ทะเบียน {plate}'],

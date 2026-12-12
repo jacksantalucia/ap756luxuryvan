@@ -31,6 +31,7 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        $this->lowercaseEmail($request);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:160', Rule::unique('users', 'email')],
@@ -38,9 +39,10 @@ class UserController extends Controller
             'role_id' => ['required', 'exists:roles,id'],
         ]);
         $this->guardSuperRole($request, (int) $data['role_id']);
+        $this->guardDriverRole((int) $data['role_id']);
 
         $temp = $this->tempPassword();
-        $user = User::create($data + ['email' => Str::lower($data['email']), 'password' => $temp, 'must_change_password' => true, 'is_active' => true]);
+        $user = User::create($data + ['password' => $temp, 'must_change_password' => true, 'is_active' => true]);
         ActivityLog::record('user.created', $user, "สร้างผู้ใช้ {$user->email}", ['role_id' => $user->role_id]);
 
         // The temporary password is returned once, for the IT admin to hand over.
@@ -49,6 +51,8 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
+        $this->guardSuperUser($request, $user);
+        $this->lowercaseEmail($request);
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
             'email' => ['sometimes', 'email', 'max:160', Rule::unique('users', 'email')->ignore($user->id)],
@@ -62,13 +66,16 @@ class UserController extends Controller
         }
         if (isset($data['role_id'])) {
             $this->guardSuperRole($request, (int) $data['role_id']);
+            if ((int) $data['role_id'] !== $user->role_id) {
+                $this->guardDriverRole((int) $data['role_id']);
+            }
         }
         if ($this->wouldRemoveLastSuperAdmin($user, $data)) {
             return response()->json(['message' => 'ต้องมี IT Admin ที่ใช้งานได้อย่างน้อย 1 คน'], 422);
         }
 
         $before = $user->only(array_keys($data));
-        $user->update(isset($data['email']) ? ['email' => Str::lower($data['email'])] + $data : $data);
+        $user->update($data);
         if (($data['is_active'] ?? true) === false) {
             $user->tokens()->delete();
         }
@@ -79,6 +86,7 @@ class UserController extends Controller
 
     public function resetPassword(Request $request, User $user)
     {
+        $this->guardSuperUser($request, $user);
         $temp = $this->tempPassword();
         $user->update(['password' => $temp, 'must_change_password' => true]);
         $user->tokens()->delete();
@@ -89,6 +97,7 @@ class UserController extends Controller
 
     public function revokeSessions(Request $request, User $user)
     {
+        $this->guardSuperUser($request, $user);
         $n = $user->tokens()->delete();
         ActivityLog::record('user.sessions_revoked', $user, "บังคับออกจากระบบ {$user->email} ($n เซสชัน)");
 
@@ -109,8 +118,11 @@ class UserController extends Controller
             ]));
     }
 
-    public function revokeSession(AdminToken $token)
+    public function revokeSession(Request $request, AdminToken $token)
     {
+        if ($token->user) {
+            $this->guardSuperUser($request, $token->user);
+        }
         $token->delete();
         ActivityLog::record('user.session_revoked', $token->user, 'ยกเลิกเซสชัน #'.$token->id);
 
@@ -128,6 +140,26 @@ class UserController extends Controller
     {
         $role = Role::findOrFail($roleId);
         abort_if($role->isSuperAdmin() && ! $request->user()->role->isSuperAdmin(), 403, 'ไม่มีสิทธิ์มอบบทบาท IT Admin');
+    }
+
+    /** An IT Admin account can only be changed by another IT Admin (a password reset would hand it over). */
+    private function guardSuperUser(Request $request, User $user): void
+    {
+        abort_if($user->role->isSuperAdmin() && ! $request->user()->role->isSuperAdmin(), 403, 'ไม่มีสิทธิ์แก้ไขบัญชี IT Admin');
+    }
+
+    /** Driver accounts must be linked to a driver record, so they are created from the drivers page. */
+    private function guardDriverRole(int $roleId): void
+    {
+        abort_if(Role::whereKey($roleId)->value('key') === 'driver', 422, 'บัญชีคนขับให้สร้างที่เมนู "คนขับรถ" แล้วกดสร้างบัญชี Driver Portal');
+    }
+
+    /** Sign-in compares lowercase addresses; normalise before the "already used" check. */
+    private function lowercaseEmail(Request $request): void
+    {
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
     }
 
     private function wouldRemoveLastSuperAdmin(User $user, array $data): bool

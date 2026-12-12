@@ -14,6 +14,7 @@ class ExpenseController extends Controller
 {
     public function index(Request $request)
     {
+        $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date']]);
         $q = Expense::with(['booking:id,code', 'driver:id,name', 'vehicle:id,brand,model', 'creator:id,name'])->orderByDesc('spent_on')->orderByDesc('id');
         if ($from = $request->query('from')) {
             $q->where('spent_on', '>=', Carbon::parse($from)->toDateString());

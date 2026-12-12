@@ -4,7 +4,8 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { baht, dapi, durationText, getPosition, tDate, tTime, type JobDetail } from '@/lib/driver/api';
+import { dapi, durationText, getPosition, tDate, tTime, type JobDetail } from '@/lib/driver/api';
+import CashCard from '@/components/driver/CashCard';
 import { useToast } from '@/components/driver/Shell';
 import { IBack, IChat, INav, IPhone } from '@/components/driver/icons';
 
@@ -103,9 +104,7 @@ export default function JobDetailPage({ params }: { params: { code: string } }) 
         </div>
 
         {job.note && <div className="note"><b>หมายเหตุลูกค้า:</b> {job.note}</div>}
-        {job.outstanding > 0 && job.driver_response === 'accepted' && (
-          <div className="notice amber">ยอดค้างชำระ {baht(job.outstanding)} · หากลูกค้าชำระเงินสด แจ้งฝ่ายจัดคิว</div>
-        )}
+        <div style={{ marginTop: 14 }}><CashCard job={job} onPaid={load} /></div>
         {job.is_cancelled && <div className="notice red">งานนี้ถูกยกเลิกแล้ว</div>}
 
         <div className="btns" style={{ marginTop: 20 }}>

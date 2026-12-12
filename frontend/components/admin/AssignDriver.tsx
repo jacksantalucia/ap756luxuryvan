@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { api, AdminApiError } from '@/lib/admin/api';
 import { fmtDateTime, fmtTime } from '@/lib/admin/format';
+import { ap } from '@/lib/admin/paths';
 import type { Order, Suggestion } from '@/lib/admin/types';
 import { IAlert, ICheck, IPhone, IStar } from './icons';
 import { Badge, ErrorBox, Loading, Modal, useLoad, useToast } from './ui';
@@ -44,14 +46,15 @@ export default function AssignDriver({ code, onClose, onAssigned, canAssign }: {
             <b>{o.customer_name}</b>
             <div className="sm ink2">{fmtDateTime(o.pickup_at)} – {fmtTime(o.ends_at)} · {o.vehicle}</div>
             <div className="xs mut">{o.pickup_address} → {o.dropoff_address}</div>
+            <Link className="xs red" href={ap(`/orders/${code}`)} onClick={onClose}>ดูรายละเอียดงาน</Link>
           </div>
 
           {conflict && (
-            <div className="alert warn">
+            <div className="alert warn" role="alert" ref={(el) => el?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
               <IAlert size={18} />
               <div className="grow">
                 <b>{conflict.message}</b>
-                <div className="xs">ยังต้องการมอบหมายหรือไม่? ระบบจะบันทึกว่ายืนยันแม้งานทับซ้อน</div>
+                <div className="xs">ยังต้องการมอบหมายหรือไม่? ระบบจะบันทึกว่ายืนยันแม้คนขับไม่ว่าง</div>
                 <div className="row" style={{ marginTop: 8 }}>
                   <button className="btn sm" onClick={() => assign(conflict.driver, true)}>ยืนยันมอบหมาย</button>
                   <button className="btn sm ghost" onClick={() => setConflict(null)}>ยกเลิก</button>

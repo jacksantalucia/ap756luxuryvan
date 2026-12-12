@@ -2,19 +2,19 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { dapi, durationText, tDate, type JobCard } from '@/lib/driver/api';
+import { baht, dapi, durationText, tDate, type JobCard } from '@/lib/driver/api';
 import Van3D from '@/components/Van3D';
 import { vehicleThumb } from '@/lib/fleet';
 import { useToast } from '@/components/driver/Shell';
 import { IBell, IUser, IVan, IX } from '@/components/driver/icons';
 
 type Home = {
+  cash_held: number;
   driver: { name: string; nickname: string | null; is_available: boolean };
   vehicle_today: { vehicle_id: number | null; vehicle: string | null; slug: string | null; plate_no: string | null; color: string | null; body_style: 'van' | 'mpv' | 'sedan' | null };
   offers: JobCard[];
   today: JobCard[];
   upcoming: JobCard[];
-  clocked_in: boolean;
   vehicles: { id: number; name: string; slug: string }[];
 };
 
@@ -117,6 +117,12 @@ export default function JobsPage() {
 
       <div className="pad stack">
         <VehicleToday v={data.vehicle_today} onChange={() => setVehicleOpen(true)} />
+        {data.cash_held > 0 && (
+          <Link href="/driver/cash" className="card card-pad row between">
+            <span><span className="mut sm">เงินสดที่ต้องส่งบริษัท</span><b className="num red" style={{ display: 'block', fontSize: 24 }}>{baht(data.cash_held)}</b></span>
+            <span className="tag red">ส่งเงิน</span>
+          </Link>
+        )}
 
         {data.offers.map((o) => (
           <div className="offer-wrap" key={o.code} ref={offersRef}>
@@ -164,8 +170,10 @@ export default function JobsPage() {
                   </div>
                   <div className="mut sm" style={{ marginTop: 4 }}>
                     {j.code} · {j.customer_name}
+                    {tDate(j.pickup_at) !== tDate(new Date().toISOString()) && <> · เริ่ม {tDate(j.pickup_at)}</>}
                     {isNext && !j.trip_status && mins > 0 && <> · อีก {mins >= 60 ? durationText(mins) : `${mins} นาที`}</>}
                   </div>
+                  {j.outstanding > 0 && !j.is_cancelled && <div className="chips"><span className="tag amber">{isDone ? 'ยังไม่ได้เก็บ' : 'เก็บเงิน'} {baht(j.outstanding)}</span></div>}
                   {isNext && (
                     <div className="chips">
                       {j.distance_km ? <span className="chip">{Math.round(j.distance_km)} กม.</span> : null}
@@ -189,14 +197,10 @@ export default function JobsPage() {
                   <span className="tag grey">{tDate(j.pickup_at)} {j.pickup_time}</span>
                 </div>
                 <div className="mut sm" style={{ marginTop: 4 }}>{j.code} · {j.customer_name} · {j.passengers} คน</div>
+                {j.outstanding > 0 && <div className="chips"><span className="tag amber">เก็บเงิน {baht(j.outstanding)}</span></div>}
               </Link>
             ))}
           </>
-        )}
-        {!data.clocked_in && (
-          <Link href="/driver/time" className="notice amber" style={{ display: 'block', marginTop: 14 }}>
-            ยังไม่ได้ลงเวลาเข้างานวันนี้ · แตะเพื่อลงเวลา
-          </Link>
         )}
       </section>
 

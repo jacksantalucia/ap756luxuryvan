@@ -49,6 +49,7 @@ function Orders() {
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
   const dq = useDebounced(q);
+  const filtered = !!(dq.trim() || status || from || to);
 
   const { data, error, loading, reload } = useLoad(
     (s) => api.get<Paged<Order> & { counts: Record<string, number> }>(`/orders${qs({ view: view === 'all' ? '' : view, q: dq, status, from, to, page })}`, s),
@@ -141,7 +142,16 @@ function Orders() {
                   ))}
                 </tbody>
               </table>
-              {data && !data.data.length && <Empty>{view === 'review' ? 'ไม่มีรายการรอยืนยันราคา 🎉' : 'ไม่พบรายการ'}</Empty>}
+              {data && !data.data.length && (
+                <Empty>
+                  {!filtered ? (view === 'review' ? 'ไม่มีรายการรอยืนยันราคา 🎉' : 'ไม่พบรายการ') : view === 'all' ? 'ไม่พบรายการที่ตรงกับการค้นหา' : (
+                    <>
+                      <p>ไม่พบในแท็บ “{VIEWS.find((v) => v.key === view)?.label}”</p>
+                      <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => setView('all')}>ค้นหาในทั้งหมด</button>
+                    </>
+                  )}
+                </Empty>
+              )}
             </div>
             {data && <Pager page={data.meta.page} last={data.meta.last_page} total={data.meta.total} onPage={setPage} />}
           </>

@@ -69,6 +69,8 @@ export interface OrderDetail extends Order {
   confirmed_at: string | null;
   admin_note: string | null;
   cancel_reason: string | null;
+  uncollected_reason: string | null;
+  customer_link: string;
   assigned_at: string | null;
   odometer_start: number | null;
   odometer_end: number | null;

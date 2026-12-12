@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -20,7 +21,13 @@ class Booking extends Model
     /** Adjustment line created when staff type the net price directly. */
     public const PRICE_OVERRIDE_LABEL = 'ปรับราคาสุทธิโดยแอดมิน';
 
+    /** Unpaid bookings are released after this many hours (routes/console.php). */
+    public const PAYMENT_WINDOW_HOURS = 2;
+
     protected $guarded = ['id'];
+
+    /** Opens the booking without any other check: only given out through customerUrl() and the customer API. */
+    protected $hidden = ['access_key'];
 
     protected function casts(): array
     {
@@ -41,6 +48,22 @@ class Booking extends Model
         ];
     }
 
+    /** The web link inside a pasted text. Customers type this field and staff and drivers open it, so nothing else may pass. */
+    public static function webLink(?string $text): ?string
+    {
+        return preg_match('~https?://[^\s<>"\']+~i', (string) $text, $m) ? $m[0] : null;
+    }
+
+    protected function pickupMapUrl(): Attribute
+    {
+        return Attribute::make(get: fn (?string $v) => self::webLink($v));
+    }
+
+    protected function dropoffMapUrl(): Attribute
+    {
+        return Attribute::make(get: fn (?string $v) => self::webLink($v));
+    }
+
     protected static function booted(): void
     {
         static::creating(function (Booking $booking) {
@@ -50,6 +73,7 @@ class Booking extends Model
                 } while (static::where('code', $code)->exists());
                 $booking->code = $code;
             }
+            $booking->access_key ??= Str::random(32);
         });
 
         // Omnichannel customer notifications. A failed notification must never block the booking itself.
@@ -75,6 +99,21 @@ class Booking extends Model
                 report($e); // never fail a payment or status change because of a commission
             }
         });
+    }
+
+    /** The booking a customer opens with the key of their link. An unknown number and a wrong key get the same answer. */
+    public static function openedBy(string $code, ?string $key): self
+    {
+        $b = static::where('code', $code)->first();
+        abort_unless($b && $b->access_key && hash_equals($b->access_key, (string) $key), 403, 'กรุณายืนยันด้วยรหัสการจองและเบอร์โทร');
+
+        return $b;
+    }
+
+    /** The customer's own link, e.g. /booking/APXXXXXX?k=… ($page: booking | payment). */
+    public function customerPath(string $page = 'booking'): string
+    {
+        return "/{$page}/{$this->code}?k={$this->access_key}";
     }
 
     public function agent(): BelongsTo
@@ -223,6 +262,8 @@ class Booking extends Model
                 'confirmed_at' => $this->confirmed_at?->toIso8601String(),
                 'admin_note' => $this->admin_note,
                 'cancel_reason' => $this->cancel_reason,
+                'uncollected_reason' => $this->uncollected_reason,
+                'customer_link' => \App\Services\Omnichannel::siteUrl($this->customerPath()),
                 'assigned_at' => $this->assigned_at?->toIso8601String(),
                 'agent' => $this->agent_id && $this->rel('agent') ? [
                     'id' => $this->agent->id,

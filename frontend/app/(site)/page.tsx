@@ -9,6 +9,7 @@ import HnMotion from '@/components/home-next/HnMotion';
 import RouteMap3D from '@/components/home-next/RouteMap3D';
 import TripBar from '@/components/home-next/TripBar';
 import { IconCard, IconNext, IconQr } from '@/components/Icons';
+import TripStrip from '@/components/TripStrip';
 import VehicleCard from '@/components/VehicleCard';
 import { getFleet } from '@/lib/api';
 import { destinationsFrom } from '@/lib/routes';
@@ -53,6 +54,7 @@ export default async function Home() {
           <HeroLights bangkok />
         </div>
         <div className="container hn-hero-in">
+          <TripStrip />
           <div className="hero-in">
             <div className="hero-copy">
               <span className="eyebrow">

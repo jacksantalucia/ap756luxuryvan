@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import BackButton from '@/components/BackButton';
 import { IconBag, IconBriefcase, IconCalendar, IconClock, IconNext, IconPalm, IconPlane, IconUser, IconPhone, IconUsers } from '@/components/Icons';
 import LocationField, { presetLocation, type LocationValue } from '@/components/LocationField';
@@ -10,6 +10,7 @@ import Van3D from '@/components/Van3D';
 import { checkAgentRef, clearAgentRef, readAgentRef, saveAgentRef } from '@/lib/agentRef';
 import { api, ApiError } from '@/lib/api';
 import { fallbackFleet } from '@/lib/fleet';
+import { saveTrip, tripHref } from '@/lib/myTrips';
 import { baht, estimate } from '@/lib/pricing';
 import { routeFromParams } from '@/lib/routes';
 import type { Quote, RentalType, ServiceType, Vehicle } from '@/lib/types';
@@ -33,6 +34,8 @@ const RENTALS: { key: RentalType; label: string; hint: string }[] = [
   { key: 'daily', label: 'เหมารายวัน', hint: '10 ชม./วัน' },
 ];
 
+const MAX_RENTAL_DAYS = 60; // same limit as the API
+
 const STEP_TITLES = ['เส้นทางและเวลา', 'เลือกรถ', 'ข้อมูลผู้จอง'];
 
 export default function BookingForm() {
@@ -42,7 +45,7 @@ export default function BookingForm() {
   const route = routeFromParams(params.get('from'), params.get('to'));
   const [step, setStep] = useState(1);
   const [fleet, setFleet] = useState<Vehicle[]>(fallbackFleet);
-  const [service, setService] = useState<ServiceType>((params.get('service') as ServiceType) || 'airport');
+  const [service, setService] = useState<ServiceType>(() => SERVICES.find((s) => s.key === params.get('service'))?.key ?? 'airport');
   const [rental, setRental] = useState<RentalType>('transfer');
   const [pickup, setPickup] = useState<LocationValue>(() => presetLocation(route.pickup, false));
   const [dropoff, setDropoff] = useState<LocationValue>(() => presetLocation(route.dropoff, true));
@@ -60,6 +63,7 @@ export default function BookingForm() {
   const [quoting, setQuoting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const sending = useRef(false);
   const [formError, setFormError] = useState('');
   // Agent Program: a remembered referral link, or a code typed by the customer.
   const [agent, setAgent] = useState<{ code: string; name: string } | null>(null);
@@ -92,7 +96,12 @@ export default function BookingForm() {
 
   // Live price estimate (debounced). Falls back to the local formula if the API is unreachable.
   useEffect(() => {
-    if (!date || !time) return;
+    if (!date || !time || (rental !== 'transfer' && (!endDate || !endTime))) {
+      setQuotes({});
+      setQuoting(false);
+      return;
+    }
+    let live = true; // an answer for an older trip must not replace the current price
     const t = setTimeout(async () => {
       setQuoting(true);
       const input = {
@@ -106,8 +115,10 @@ export default function BookingForm() {
       };
       try {
         const { quotes: list } = await api.quote(input);
+        if (!live) return;
         setQuotes(Object.fromEntries(list.map((q) => [q.vehicle, q])));
       } catch (e) {
+        if (!live) return;
         if (e instanceof ApiError && e.status === 422) {
           setQuotes({});
         } else {
@@ -117,11 +128,14 @@ export default function BookingForm() {
           setQuotes(Object.fromEntries(local.map((q) => [q.vehicle, q])));
         }
       } finally {
-        setQuoting(false);
+        if (live) setQuoting(false);
       }
     }, 350);
-    return () => clearTimeout(t);
-  }, [service, rental, pickupAt, returnAt, passengers, pickup.coords, dropoff.coords, fleet, date, time]);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [service, rental, pickupAt, returnAt, passengers, pickup.coords, dropoff.coords, fleet, date, time, endDate, endTime]);
 
   const maxSeats = useMemo(() => Math.max(...fleet.map((v) => v.seats)), [fleet]);
   const selected = fleet.find((v) => v.slug === vehicle) ?? null;
@@ -138,6 +152,15 @@ export default function BookingForm() {
     return { q: fitting.reduce((a, b) => (a.total <= b.total ? a : b)), from: true };
   }, [quotes, selected]);
 
+  // A warning goes away as soon as the customer changes that field; "next" checks it again.
+  const clearErrors = (...keys: string[]) => setErrors((e) => (keys.some((k) => e[k]) ? Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))) : e));
+  useEffect(() => clearErrors('pickup', 'pickup_address', 'pickup_map_url'), [pickup]);
+  useEffect(() => clearErrors('dropoff', 'dropoff_address', 'dropoff_map_url'), [dropoff]);
+  useEffect(() => clearErrors('pickup_at', 'return_at'), [pickupAt, returnAt]);
+  useEffect(() => clearErrors('vehicle', 'passengers'), [vehicle, passengers]);
+  useEffect(() => clearErrors('customer_name'), [name]);
+  useEffect(() => clearErrors('phone'), [phone]);
+
   const validateStep = (s: number): boolean => {
     const e: Record<string, string> = {};
     if (s === 1) {
@@ -145,7 +168,12 @@ export default function BookingForm() {
       if (!dropoff.address.trim()) e.dropoff = 'กรุณาระบุจุดส่ง';
       if (!date || !time) e.pickup_at = 'กรุณาเลือกวันเวลารับ';
       else if (new Date(pickupAt).getTime() < Date.now() + 2 * 3_600_000) e.pickup_at = 'กรุณาจองล่วงหน้าอย่างน้อย 2 ชั่วโมง';
-      if (returnAt && new Date(returnAt) <= new Date(pickupAt)) e.return_at = 'เวลาสิ้นสุดต้องหลังเวลารับ';
+      if (returnAt) {
+        const hours = (new Date(returnAt).getTime() - new Date(pickupAt).getTime()) / 3_600_000;
+        if (!endDate || !endTime) e.return_at = 'กรุณาเลือกวันและเวลาสิ้นสุด';
+        else if (hours <= 0) e.return_at = 'เวลาสิ้นสุดต้องหลังเวลารับ';
+        else if (hours > MAX_RENTAL_DAYS * 24) e.return_at = `จองออนไลน์ได้ไม่เกิน ${MAX_RENTAL_DAYS} วันต่อครั้ง หากต้องการนานกว่านี้กรุณาติดต่อทีมงาน`;
+      }
     }
     if (s === 2 && !selected) e.vehicle = 'กรุณาเลือกรุ่นรถ';
     if (s === 3) {
@@ -153,11 +181,15 @@ export default function BookingForm() {
       if (!/^(0\d{8,9}|\+\d{8,15})$/.test(phone.replace(/[\s-]/g, ''))) e.phone = 'กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้อง';
     }
     setErrors(e);
-    return Object.keys(e).length === 0;
+    const ok = Object.keys(e).length === 0;
+    // On a phone the first wrong field is often above the screen.
+    if (!ok) setTimeout(() => document.querySelector('.booking .has-err, .booking .err')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+    return ok;
   };
 
   const next = () => {
     if (!validateStep(step)) return;
+    setFormError('');
     setStep((s) => Math.min(3, s + 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -169,7 +201,8 @@ export default function BookingForm() {
   };
 
   const submit = async () => {
-    if (!validateStep(3) || !selected) return;
+    if (sending.current || !validateStep(3) || !selected) return;
+    sending.current = true;
     setSubmitting(true);
     setFormError('');
     try {
@@ -189,19 +222,22 @@ export default function BookingForm() {
         note: note.trim() || null,
         agent_ref: agent?.code ?? null,
       });
-      router.push(`/payment/${booking.code}`);
+      // The button stays locked until the payment page opens: a second tap would book twice.
+      saveTrip(booking);
+      router.push(tripHref(booking, 'payment'));
     } catch (e) {
+      sending.current = false;
+      setSubmitting(false);
       if (e instanceof ApiError) {
         const fieldErrs = Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, v[0]]));
         setErrors(fieldErrs);
         setFormError(e.message);
-        if (fieldErrs.pickup_at || fieldErrs.pickup_address || fieldErrs.dropoff_address || fieldErrs.return_at) setStep(1);
+        if (fieldErrs.pickup_at || fieldErrs.pickup_address || fieldErrs.dropoff_address || fieldErrs.pickup_map_url || fieldErrs.dropoff_map_url || fieldErrs.return_at) setStep(1);
         else if (fieldErrs.vehicle || fieldErrs.passengers) setStep(2);
       } else {
         setFormError('เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่ หรือโทร 089-448-4888');
       }
-    } finally {
-      setSubmitting(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -235,8 +271,8 @@ export default function BookingForm() {
             </div>
           </div>
 
-          <LocationField kind="pickup" label="จุดรับ" placeholder="สนามบิน โรงแรม หรือที่อยู่" value={pickup} onChange={setPickup} error={errors.pickup || errors.pickup_address} />
-          <LocationField kind="dropoff" label="จุดส่ง" placeholder="ปลายทาง" value={dropoff} onChange={setDropoff} error={errors.dropoff || errors.dropoff_address} />
+          <LocationField kind="pickup" label="จุดรับ" placeholder="สนามบิน โรงแรม หรือที่อยู่" value={pickup} onChange={setPickup} error={errors.pickup || errors.pickup_address || errors.pickup_map_url} />
+          <LocationField kind="dropoff" label="จุดส่ง" placeholder="ปลายทาง" value={dropoff} onChange={setDropoff} error={errors.dropoff || errors.dropoff_address || errors.dropoff_map_url} />
 
           <div>
             <span className="lbl">รูปแบบการเช่า</span>
@@ -273,14 +309,14 @@ export default function BookingForm() {
               <div className="grid-dt">
                 <div>
                   <label className="lbl" htmlFor="end-date">วันที่สิ้นสุด</label>
-                  <div className="fld">
+                  <div className={`fld ${errors.return_at ? 'has-err' : ''}`}>
                     <IconCalendar size={18} className="fld-ico" />
                     <input id="end-date" type="date" min={date} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                   </div>
                 </div>
                 <div>
                   <label className="lbl" htmlFor="end-time">เวลาส่งคืน</label>
-                  <div className="fld">
+                  <div className={`fld ${errors.return_at ? 'has-err' : ''}`}>
                     <IconClock size={18} className="fld-ico" />
                     <input id="end-time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
                   </div>

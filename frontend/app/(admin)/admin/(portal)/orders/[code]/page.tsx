@@ -23,6 +23,26 @@ export default function OrderPage({ params }: { params: { code: string } }) {
   );
 }
 
+/** The link that opens this booking for the customer, without a login. */
+function CustomerLink({ code, link, canRenew, onRenewed }: { code: string; link: string; canRenew: boolean; onRenewed: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const { busy, run } = useAction();
+  const copy = () => navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => {});
+  const renew = () => run(async () => { await api.post(`/orders/${code}/customer-link`); setAsk(false); onRenewed(); }, 'ออกลิงก์ใหม่แล้ว อย่าลืมส่งให้ลูกค้า').catch(() => {});
+  return (
+    <div className="row wrap" style={{ gap: 8 }}>
+      <button className="btn sm ghost" onClick={copy}>{copied ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}</button>
+      {canRenew && <button className="btn sm ghost" onClick={() => setAsk(true)}>ออกลิงก์ใหม่</button>}
+      {ask && (
+        <Modal title="ออกลิงก์ใหม่ให้ลูกค้า" onClose={() => setAsk(false)} footer={<><button className="btn ghost" onClick={() => setAsk(false)}>กลับ</button><button className="btn" disabled={busy} onClick={renew}>ออกลิงก์ใหม่</button></>}>
+          <p>ใช้เมื่อลิงก์หลุดไปถึงคนอื่น ลิงก์เดิมจะเปิดไม่ได้ทันที และต้องส่งลิงก์ใหม่ให้ลูกค้าเอง</p>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 function OrderView({ code }: { code: string }) {
   const { can } = useAuth();
   const { data, setData, error, loading, reload } = useLoad((s) => api.get<Detail>(`/orders/${code}`, s), [code]);
@@ -45,7 +65,7 @@ function OrderView({ code }: { code: string }) {
           <Link href={ap('/orders')} className="row xs mut" style={{ gap: 4, marginBottom: 4 }}><IChevL size={14} /> คำสั่งจองทั้งหมด</Link>
           <h2 className="row wrap" style={{ gap: 10 }}>
             {o.code} <Badge tone={statusTone(o.status)} dot>{o.status_label}</Badge>
-            {o.price_status === 'confirmed' ? <Badge tone="good">ยืนยันราคาแล้ว</Badge> : <Badge tone="warn">รอยืนยันราคา</Badge>}
+            {o.price_status === 'confirmed' ? <Badge tone="good">ยืนยันราคาแล้ว</Badge> : !closed && <Badge tone="warn">รอยืนยันราคา</Badge>}
           </h2>
           <p className="mut">สร้างเมื่อ {fmtDateTime(o.created_at)}</p>
         </div>
@@ -63,6 +83,9 @@ function OrderView({ code }: { code: string }) {
       </div>
 
       {o.status === 'cancelled' && o.cancel_reason && <div className="alert" style={{ marginBottom: 14 }}>ยกเลิกเพราะ: {o.cancel_reason}</div>}
+      {o.status === 'cancelled' && o.paid_amount > 0 && <div className="alert warn" style={{ marginBottom: 14 }}>ลูกค้าชำระแล้ว {baht(o.paid_amount)} แต่งานถูกยกเลิก โปรดคืนเงินตามนโยบาย</div>}
+      {o.status !== 'cancelled' && o.paid_amount > o.total && <div className="alert warn" style={{ marginBottom: 14 }}>ลูกค้าชำระเกินราคา {baht(o.paid_amount - o.total)} โปรดคืนเงินส่วนเกิน</div>}
+      {o.uncollected_reason && o.outstanding > 0 && o.status !== 'cancelled' && <div className="alert warn" style={{ marginBottom: 14 }}>งานจบแล้วแต่ยังเก็บเงินไม่ได้ {baht(o.outstanding)} · {o.uncollected_reason}</div>}
 
       <div className="grid-dash" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', alignItems: 'start' }}>
         <div className="stack">
@@ -76,6 +99,8 @@ function OrderView({ code }: { code: string }) {
                   {o.customer_tier === 'vip' && <> <Badge tone="red">VIP</Badge></>}
                   <div><a href={`tel:${o.phone}`} className="row sm ink2" style={{ gap: 4 }}><IPhone size={13} /> {o.phone}</a></div>
                 </dd>
+                <dt>ลิงก์ของลูกค้า</dt>
+                <dd><CustomerLink code={o.code} link={o.customer_link} canRenew={can('orders.manage')} onRenewed={reload} /></dd>
                 <dt>บริการ</dt>
                 <dd>{SERVICE[o.service_type]} · {RENTAL[o.rental_type]} · {o.passengers} ท่าน</dd>
                 <dt>วันเวลารับ</dt>
@@ -126,10 +151,10 @@ function OrderView({ code }: { code: string }) {
                       {o.payments.map((p) => (
                         <tr key={p.id}>
                           <td className="nowrap sm">{fmtDateTime(p.paid_at ?? p.created_at)}</td>
-                          <td className="sm">{METHOD[p.method] ?? p.method}{p.provider === 'manual' && <span className="xs mut"> (บันทึกโดยพนักงาน)</span>}</td>
+                          <td className="sm">{METHOD[p.method] ?? p.method}{p.provider === 'manual' && <span className="xs mut"> (บันทึกโดยพนักงาน)</span>}{p.provider === 'driver' && <span className="xs mut"> (คนขับรับหน้างาน)</span>}</td>
                           <td className="sm">{p.plan === 'deposit' ? 'มัดจำ' : 'เต็ม/ส่วนที่เหลือ'}</td>
                           <td className="num">{baht(p.amount)}</td>
-                          <td><Badge tone={p.status === 'paid' ? 'good' : p.status === 'pending' ? 'warn' : 'red'}>{{ paid: 'สำเร็จ', pending: 'รอชำระ', failed: 'ไม่สำเร็จ', expired: 'หมดอายุ' }[p.status] ?? p.status}</Badge></td>
+                          <td><Badge tone={p.status === 'paid' ? 'good' : p.status === 'pending' ? 'warn' : 'red'}>{{ paid: 'สำเร็จ', pending: 'รอชำระ', failed: 'ไม่สำเร็จ', expired: 'หมดอายุ', void: 'ยกเลิกรายการ' }[p.status] ?? p.status}</Badge></td>
                         </tr>
                       ))}
                     </tbody>
@@ -197,13 +222,14 @@ function PriceReview({ order: o, canEdit, onSaved }: { order: OrderDetail; canEd
   const overrideOk = override === null || (overrideNum !== null && Number.isFinite(overrideNum) && overrideNum >= 0);
   const final = overrideNum !== null && overrideOk ? overrideNum : computed;
   const diff = final - computed;
+  const minPrice = Math.min(o.paid_amount, o.total); // an overpaid order can still be confirmed at its current price
   const presets = [
     { label: 'ค่ารอเพิ่ม 1 ชม.', amount: 500 },
     { label: 'แวะจุดรับ/ส่งเพิ่ม', amount: 300 },
     { label: 'ค่าทางด่วน/ที่จอด', amount: 150 },
     { label: 'ส่วนลดลูกค้าประจำ', amount: -300 },
   ];
-  const valid = lines.every((a) => a.label.trim() && Number.isFinite(Number(a.amount))) && overrideOk && final >= o.paid_amount;
+  const valid = lines.every((a) => a.label.trim() && Number.isFinite(Number(a.amount))) && overrideOk && final >= minPrice;
 
   const save = () =>
     run(async () => {
@@ -278,9 +304,9 @@ function PriceReview({ order: o, canEdit, onSaved }: { order: OrderDetail; canEd
           )}
         </div>
         {override !== null && (
-          <div className={`xs ${final < o.paid_amount ? 'red' : 'mut'}`} style={{ marginTop: 4 }}>
-            {final < o.paid_amount
-              ? `ต่ำกว่ายอดที่ลูกค้าชำระแล้ว ${baht(o.paid_amount)}`
+          <div className={`xs ${final < minPrice ? 'red' : 'mut'}`} style={{ marginTop: 4 }}>
+            {final < minPrice
+              ? `ต่ำกว่ายอดที่ลูกค้าชำระแล้ว ${baht(minPrice)}`
               : diff === 0
                 ? 'เท่ากับราคาตามรายการ'
                 : `ส่วนต่าง ${diff > 0 ? '+' : ''}${baht(diff)} จะบันทึกเป็นรายการ “${OVERRIDE_LABEL}”`}
@@ -315,7 +341,7 @@ function PaymentModal({ order: o, onClose, onDone }: { order: OrderDetail; onClo
 
   return (
     <Modal
-      title="บันทึกรับเงิน (นอกระบบ Beam)"
+      title="บันทึกรับเงิน (เงินสด / โอนเข้าบัญชี)"
       onClose={onClose}
       footer={<><button className="btn ghost" onClick={onClose}>ยกเลิก</button><button className="btn" disabled={busy || !(n > 0 && n <= o.outstanding)} onClick={save}>{busy ? <span className="spinner" /> : `บันทึก ${baht(n || 0)}`}</button></>}
     >

@@ -17,6 +17,7 @@ class OrderController extends Controller
 {
     public function index(Request $request)
     {
+        $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'per_page' => ['nullable', 'integer', 'between:1,100']]);
         $q = Booking::with(['vehicle:id,brand,model,slug', 'driver:id,name', 'customer:id,tier']);
 
         match ($request->query('view')) {
@@ -38,10 +39,12 @@ class OrderController extends Controller
             $q->where('pickup_at', '<=', Carbon::parse($to)->endOfDay());
         }
         if ($term = trim((string) $request->query('q'))) {
-            $q->where(fn ($w) => $w->where('code', 'ilike', "%$term%")->orWhere('customer_name', 'ilike', "%$term%")->orWhere('phone', 'like', '%'.preg_replace('/\D/', '', $term).'%'));
+            // Match the phone only when the search looks like one ("081-000" yes, a name or a booking code no).
+            $digits = preg_match('/^[\d\s+()-]+$/', $term) ? preg_replace('/\D/', '', $term) : '';
+            $q->where(fn ($w) => $w->where('code', 'ilike', "%$term%")->orWhere('customer_name', 'ilike', "%$term%")->when($digits !== '', fn ($x) => $x->orWhere('phone', 'like', "%$digits%")));
         }
 
-        $page = $q->paginate(min(100, (int) $request->query('per_page', 20)));
+        $page = $q->paginate((int) $request->query('per_page', 20) ?: 20);
 
         return response()->json([
             'data' => collect($page->items())->map->toAdminArray(),
@@ -90,7 +93,8 @@ class OrderController extends Controller
             }
         }
         $final = max(0, $booking->estimated_price + array_sum(array_column($adjustments, 'amount')));
-        if ($final < $booking->paid_amount) {
+        // An overpaid order (two links paid) can still be confirmed at its current price; only going lower is refused.
+        if ($final < min($booking->paid_amount, $booking->total())) {
             return response()->json(['message' => 'ราคาสุทธิต่ำกว่ายอดที่ลูกค้าชำระแล้ว ('.number_format($booking->paid_amount).' บาท) กรุณาคืนเงินส่วนต่างก่อน'], 422);
         }
 
@@ -180,6 +184,15 @@ class OrderController extends Controller
         abort_unless($media->booking_id === $booking->id, 404);
 
         return response()->file(\Illuminate\Support\Facades\Storage::disk('local')->path($media->path), ['Content-Type' => $media->mime, 'Cache-Control' => 'private, max-age=3600']);
+    }
+
+    /** The customer's link got into the wrong hands: a new key, and the old link stops working at once. */
+    public function renewLink(Booking $booking)
+    {
+        $booking->forceFill(['access_key' => \Illuminate\Support\Str::random(32)])->saveQuietly();
+        ActivityLog::record('order.link_renewed', $booking, 'ออกลิงก์การจองใหม่ให้ลูกค้า ลิงก์เดิมใช้ไม่ได้แล้ว');
+
+        return response()->json(['customer_link' => \App\Services\Omnichannel::siteUrl($booking->customerPath())]);
     }
 
     public function note(Request $request, Booking $booking)

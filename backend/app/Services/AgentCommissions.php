@@ -64,6 +64,18 @@ class AgentCommissions
     public function sync(Booking $b): ?AgentCommission
     {
         $c = AgentCommission::where('booking_id', $b->id)->lockForUpdate()->first();
+        $payoutId = $c?->payout_id;
+        $c = $this->syncRow($b, $c);
+        // It left a payout that was already prepared: that payout must no longer include its amount.
+        if ($payoutId && $c->payout_id !== $payoutId && ($p = AgentPayout::whereKey($payoutId)->where('status', '!=', 'paid')->first())) {
+            $this->recalculate($p);
+        }
+
+        return $c;
+    }
+
+    private function syncRow(Booking $b, ?AgentCommission $c): ?AgentCommission
+    {
         if ($c?->status === 'paid') {
             return $c; // money already transferred: never change it here
         }
@@ -161,6 +173,8 @@ class AgentCommissions
                 return $p;
             }
             $p->loadMissing('agent');
+            $this->recalculate($p); // pay exactly the commissions that are in it now
+            abort_if($p->gross <= 0, 422, 'รอบจ่ายนี้ไม่มีค่าคอมเหลือแล้ว');
             $expense = Expense::create([
                 'spent_on' => now()->toDateString(),
                 'category' => 'commission',
