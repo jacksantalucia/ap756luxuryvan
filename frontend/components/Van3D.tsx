@@ -123,7 +123,7 @@ function CssVan3D({
   body,
   color = '#f2f2f5',
   height = 280,
-  autoRotate = true,
+  autoRotate = false,
   interactive = true,
   initialAngle = -32,
   hint = true,

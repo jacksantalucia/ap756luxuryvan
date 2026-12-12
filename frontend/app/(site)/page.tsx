@@ -3,44 +3,29 @@ import { ContactPanel } from '@/components/ContactLinks';
 import HeroShowcase from '@/components/HeroShowcase';
 import HomeMotion from '@/components/home/HomeMotion';
 import ThaiJourney from '@/components/home/ThaiJourney';
-import {
-  IconBriefcase,
-  IconCard,
-  IconNext,
-  IconPalm,
-  IconPlane,
-  IconQr,
-  IconShield,
-  IconSmile,
-  IconSparkle,
-  IconTag,
-} from '@/components/Icons';
-import TiltCard from '@/components/TiltCard';
+import Bento from '@/components/home-next/Bento';
+import HeroLights from '@/components/home-next/HeroLights';
+import HnMotion from '@/components/home-next/HnMotion';
+import RouteMap3D from '@/components/home-next/RouteMap3D';
+import TripBar from '@/components/home-next/TripBar';
+import { IconCard, IconNext, IconQr } from '@/components/Icons';
 import VehicleCard from '@/components/VehicleCard';
 import { getFleet } from '@/lib/api';
+import { destinationsFrom } from '@/lib/routes';
 import { site } from '@/lib/site';
 import { getSiteContent, safeHref } from '@/lib/siteContent';
+import './home.css';
 
 export default async function Home() {
   const [fleet, content] = await Promise.all([getFleet(), getSiteContent()]);
   const phone = content.contact.phones[0] ?? site.phones[0];
   const hero = content.hero;
-
-  const services = [
-    { key: 'airport', icon: <IconPlane size={26} />, title: 'รับส่งสนามบิน', desc: 'สุวรรณภูมิ ดอนเมือง อู่ตะเภา ติดตามเที่ยวบิน รอรับพร้อมป้ายชื่อ' },
-    { key: 'business', icon: <IconBriefcase size={26} />, title: 'งานธุรกิจ', desc: 'รับรองลูกค้า VIP ประชุม สัมมนา ดูงาน ตรงเวลา ภาพลักษณ์มืออาชีพ' },
-    { key: 'private', icon: <IconPalm size={26} />, title: 'ทริปส่วนตัว', desc: 'เที่ยวต่างจังหวัด ครอบครัว ทริปกอล์ฟ เหมารายวัน ไปได้ทั่วไทย' },
-  ];
-
-  const why = [
-    { icon: <IconSparkle size={24} />, title: 'รถสะอาด ดูแลดี', desc: 'ทำความสะอาดและฆ่าเชื้อทุกเที่ยว เช็กสภาพตามระยะ' },
-    { icon: <IconSmile size={24} />, title: 'คนขับสุภาพ', desc: 'แต่งกายเรียบร้อย บริการด้วยใจ ชำนาญเส้นทาง' },
-    { icon: <IconShield size={24} />, title: 'ขับขี่ปลอดภัย', desc: 'ประกันภัยชั้น 1 ติดตาม GPS ตลอดการเดินทาง' },
-    { icon: <IconTag size={24} />, title: 'ราคาเป็นมิตร', desc: 'ประเมินราคาอัตโนมัติ โปร่งใส ไม่มีค่าใช้จ่ายแอบแฝง' },
-  ];
+  const destinations = destinationsFrom(content.thai_journey.scenes);
+  const vehicleNames = Object.fromEntries(fleet.map((v) => [v.slug, v.model]));
+  const fromPrice = fleet.length ? Math.min(...fleet.map((v) => v.pricing.base_fare)) : 0;
 
   return (
-    <>
+    <div className="hn-home">
       {/* ANNOUNCEMENTS (CMS) */}
       {content.announcements.length > 0 && (
         <div className="announce">
@@ -62,74 +47,78 @@ export default async function Home() {
         </div>
       )}
 
-      {/* HERO */}
-      <section className="hero">
-        <div className="hero-bg" aria-hidden="true" />
-        <div className="container hero-in">
-          <div className="hero-copy">
-            <span className="eyebrow">
-              <i /> {hero.eyebrow || 'VIP VAN WITH CHAUFFEUR'}
-            </span>
-            {hero.title && hero.title !== 'เช่ารถตู้ VIP พร้อมคนขับ' ? (
-              <h1>
-                {hero.title.split(/(VIP)/).map((part, i) => (part === 'VIP' ? <span key={i} className="grad">VIP</span> : part))}
-              </h1>
-            ) : (
-              <h1>
-                เช่ารถตู้ <span className="grad">VIP</span>
-                <br />
-                พร้อมคนขับ
-              </h1>
-            )}
-            <p className="hero-sub">
-              {hero.subtitle || 'รับส่งสนามบิน งานธุรกิจ และทริปส่วนตัว รถสะอาด ดูแลดี คนขับสุภาพ ขับขี่ปลอดภัย ราคาเป็นมิตร'}
-            </p>
-            <div className="hero-cta">
-              <Link href="/booking" className="btn btn-arrow">
-                จองรถตู้ตอนนี้
-                <span className="btn-arrow-ico"><IconNext size={20} /></span>
-              </Link>
-              <a href={`tel:${phone.tel}`} className="btn g">
-                โทร {phone.label}
-              </a>
+      {/* HERO: night road + trip bar */}
+      <section className="hero hn-hero">
+        <div className="hero-bg" aria-hidden="true">
+          <HeroLights bangkok />
+        </div>
+        <div className="container hn-hero-in">
+          <div className="hero-in">
+            <div className="hero-copy">
+              <span className="eyebrow">
+                <i /> {hero.eyebrow || 'VIP VAN WITH CHAUFFEUR'}
+              </span>
+              {hero.title && hero.title !== 'เช่ารถตู้ VIP พร้อมคนขับ' ? (
+                <h1>
+                  {hero.title.split(/(VIP)/).map((part, i) => (part === 'VIP' ? <span key={i} className="grad">VIP</span> : part))}
+                </h1>
+              ) : (
+                <h1>
+                  เช่ารถตู้ <span className="grad">VIP</span>
+                  <br />
+                  พร้อมคนขับ
+                </h1>
+              )}
+              <p className="hero-sub">
+                {hero.subtitle || 'รับส่งสนามบิน งานธุรกิจ และทริปส่วนตัว รถสะอาด ดูแลดี คนขับสุภาพ ขับขี่ปลอดภัย ราคาเป็นมิตร'}
+              </p>
+              <div className="hero-cta">
+                <Link href="/booking" className="btn btn-arrow">
+                  จองรถตู้ตอนนี้
+                  <span className="btn-arrow-ico"><IconNext size={20} /></span>
+                </Link>
+                <a href={`tel:${phone.tel}`} className="btn g">
+                  โทร {phone.label}
+                </a>
+              </div>
+              <div className="hero-stats">
+                <div><b>{fleet.length}</b><span>รุ่นรถ VIP</span></div>
+                <div><b>24/7</b><span>บริการตลอดวัน</span></div>
+                <div><b>4.9★</b><span>รีวิวลูกค้า</span></div>
+              </div>
             </div>
-            <div className="hero-stats">
-              <div><b>{fleet.length}</b><span>รุ่นรถ VIP</span></div>
-              <div><b>24/7</b><span>บริการตลอดวัน</span></div>
-              <div><b>4.9★</b><span>รีวิวลูกค้า</span></div>
+            <div className="hn-showcase">
+              <HeroShowcase fleet={fleet} />
             </div>
           </div>
-          <HeroShowcase fleet={fleet} />
+          <TripBar destinations={destinations} vehicleNames={vehicleNames} />
         </div>
       </section>
 
-      {/* SERVICES */}
+      {/* SERVICES + WHY as one bento grid */}
       <section id="services" className="section container">
         <div className="sec-head">
-          <span className="eyebrow"><i /> บริการของเรา</span>
-          <h2>เดินทางอย่างมีระดับ ทุกโอกาส</h2>
+          <span className="eyebrow"><i /> บริการและมาตรฐาน</span>
+          <h2>ทุกการเดินทาง ระดับ VIP</h2>
         </div>
-        <div className="grid-3">
-          {services.map((s) => (
-            <TiltCard key={s.key}>
-              <Link href={`/booking?service=${s.key}`} className="card svc">
-                <span className="svc-ico">{s.icon}</span>
-                <h3>{s.title}</h3>
-                <p className="mut">{s.desc}</p>
-                <span className="rd small svc-link">
-                  จองบริการนี้ <IconNext size={14} />
-                </span>
-              </Link>
-            </TiltCard>
-          ))}
-        </div>
+        <Bento fromPrice={fromPrice} />
       </section>
 
-      {/* ROAD TRIP: pinned scroll band through the province scenes chosen in the CMS */}
+      {/* ROUTE MAP */}
+      {destinations.length > 0 && (
+        <section id="routes" className="section container">
+          <div className="sec-head">
+            <span className="eyebrow"><i /> ไปได้ทั่วไทย</span>
+            <h2>เลือกปลายทาง รู้ราคาทันที</h2>
+          </div>
+          <RouteMap3D destinations={destinations} vehicleNames={vehicleNames} />
+        </section>
+      )}
+
       <ThaiJourney stops={content.thai_journey.scenes} />
 
       {/* FLEET */}
-      <section id="fleet" className="section container">
+      <section id="fleet" className="section container hn-fleet">
         <div className="sec-head row">
           <div>
             <span className="eyebrow"><i /> รถของเรา</span>
@@ -144,29 +133,8 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* WHY */}
-      <section id="why" className="section container">
-        <div className="why card">
-          <div className="sec-head">
-            <span className="eyebrow"><i /> ทำไมต้อง AP756</span>
-            <h2>มาตรฐานบริการระดับ VIP</h2>
-          </div>
-          <div className="grid-4">
-            {why.map((w) => (
-              <div key={w.title} className="why-item">
-                <span className="why-ico">{w.icon}</span>
-                <div>
-                  <b>{w.title}</b>
-                  <p className="mut small">{w.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* HOW */}
-      <section className="section container">
+      <section className="section container hn-how">
         <div className="sec-head">
           <span className="eyebrow"><i /> จองง่ายใน 3 ขั้นตอน</span>
           <h2>จองออนไลน์ รู้ราคาทันที</h2>
@@ -174,14 +142,13 @@ export default async function Home() {
         <ol className="steps">
           <li><b>1</b><div><h3>กรอกเส้นทางและเวลา</h3><p className="mut small">พิมพ์ที่อยู่ หรือวางลิงก์ปักหมุดจาก Google Maps</p></div></li>
           <li><b>2</b><div><h3>เลือกรถ ดูราคาอัตโนมัติ</h3><p className="mut small">ระบบคำนวณราคาตามระยะทาง เวลา และรุ่นรถ</p></div></li>
-          <li><b>3</b><div><h3>ชำระเงินผ่าน BEAM</h3><p className="mut small">ThaiQR พร้อมเพย์ หรือบัตรเครดิต/เดบิต ปลอดภัย</p></div></li>
+          <li><b>3</b><div><h3>ชำระเงินออนไลน์</h3><p className="mut small">ThaiQR พร้อมเพย์ หรือบัตรเครดิต/เดบิต ปลอดภัย</p></div></li>
         </ol>
         <div className="paybar card">
           <span className="mut small">รองรับการชำระเงิน</span>
           <div className="paybar-items">
             <span className="paychip"><IconQr size={18} /> ThaiQR PromptPay</span>
             <span className="paychip"><IconCard size={18} /> Visa / Mastercard / JCB</span>
-            <span className="paychip beam">BEAM</span>
           </div>
         </div>
       </section>
@@ -230,12 +197,12 @@ export default async function Home() {
         </section>
       )}
 
-      {/* CONTACT */}
       <section id="contact" className="section container">
         <ContactPanel />
       </section>
 
       <HomeMotion />
+      <HnMotion />
 
       <footer className="footer container">
         <nav className="footer-links" aria-label="ลิงก์ท้ายเว็บ">
@@ -246,6 +213,6 @@ export default async function Home() {
           © {new Date().getFullYear()} {site.name} · {site.tagline}
         </div>
       </footer>
-    </>
+    </div>
   );
 }

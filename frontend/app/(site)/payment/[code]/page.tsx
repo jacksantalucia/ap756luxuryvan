@@ -60,7 +60,7 @@ export default function PaymentPage({ params }: { params: { code: string } }) {
         <div className="container">
           <Link href={`/booking/${booking.code}`} className="ib" aria-label="ย้อนกลับ"><IconBack size={22} /></Link>
           <h1>ชำระเงิน</h1>
-          <p>ขั้นที่ 3 จาก 3 · ผ่าน BEAM</p>
+          <p>ขั้นที่ 3 จาก 3</p>
         </div>
       </div>
 
@@ -118,9 +118,9 @@ export default function PaymentPage({ params }: { params: { code: string } }) {
             <b className="big">{baht(amount)}</b>
           </div>
           <button type="button" className="btn" onClick={pay} disabled={paying}>
-            <IconShield size={18} /> {paying ? 'กำลังเชื่อมต่อ BEAM…' : 'ชำระเงินอย่างปลอดภัย'}
+            <IconShield size={18} /> {paying ? 'กำลังไปหน้าชำระเงิน…' : 'ชำระเงินอย่างปลอดภัย'}
           </button>
-          <p className="mut xs center">ข้อมูลบัตรประมวลผลโดย BEAM ระบบของเราไม่เก็บเลขบัตร</p>
+          <p className="mut xs center">ข้อมูลบัตรประมวลผลโดยผู้ให้บริการชำระเงิน ระบบของเราไม่เก็บเลขบัตร</p>
         </div>
       )}
     </div>

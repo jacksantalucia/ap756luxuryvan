@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { IconClock, IconClose, IconCopy, IconExternal, IconFacebook, IconLine, IconNext, IconPhone, IconWechat, IconWhatsapp } from './Icons';
 import { useContact } from './SiteContext';
@@ -136,10 +136,43 @@ export function ContactPanel() {
   );
 }
 
+/**
+ * Phones only: true while the floating button would sit on top of a button or link in the page,
+ * so it can step aside instead of taking the tap. Large links (whole cards) do not count.
+ */
+function useCovering(fab: React.RefObject<HTMLButtonElement>) {
+  const [covering, setCovering] = useState(false);
+  useEffect(() => {
+    const phone = matchMedia('(max-width: 959px)');
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const b = fab.current?.getBoundingClientRect();
+      if (!b) return;
+      const gap = 6;
+      setCovering(phone.matches && Array.from(document.querySelectorAll('main a, main button')).some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height < 90 && r.right > b.left - gap && r.left < b.right + gap && r.bottom > b.top - gap && r.top < b.bottom + gap;
+      }));
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(check); };
+    queue();
+    // The page's height changes as photos and prices load, which moves the buttons without a scroll.
+    const ro = new ResizeObserver(queue);
+    ro.observe(document.body);
+    addEventListener('scroll', queue, { passive: true });
+    addEventListener('resize', queue);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('scroll', queue); removeEventListener('resize', queue); };
+  }, [fab]);
+  return covering;
+}
+
 /** Floating action button that fans out all contact channels. */
 export function ContactFab() {
   const c = useContact();
   const [open, setOpen] = useState(false);
+  const main = useRef<HTMLButtonElement>(null);
+  const aside = useCovering(main) && !open;
   const items = [
     { href: `tel:${c.phones[0]?.tel}`, cls: 'c-phone', icon: <IconPhone size={20} />, label: c.phones[0]?.label ?? 'โทร' },
     c.line_url && { href: c.line_url, cls: 'c-line', icon: <IconLine />, label: 'LINE' },
@@ -148,7 +181,7 @@ export function ContactFab() {
     c.wechat_id && { href: '/#contact', cls: 'c-wc', icon: <IconWechat />, label: 'WeChat' },
   ].filter(Boolean) as { href: string; cls: string; icon: React.ReactNode; label: string }[];
   return (
-    <div className={`fab ${open ? 'is-open' : ''}`}>
+    <div className={`fab ${open ? 'is-open' : ''} ${aside ? 'aside' : ''}`}>
       <div className="fab-items" aria-hidden={!open}>
         {items.map((it, i) => (
           <a
@@ -166,7 +199,7 @@ export function ContactFab() {
           </a>
         ))}
       </div>
-      <button type="button" className="fab-main" aria-expanded={open} aria-label="ช่องทางติดต่อ" onClick={() => setOpen((o) => !o)}>
+      <button ref={main} type="button" className="fab-main" aria-expanded={open} aria-label="ช่องทางติดต่อ" onClick={() => setOpen((o) => !o)}>
         {open ? <IconClose size={24} /> : <IconPhone size={24} />}
       </button>
     </div>

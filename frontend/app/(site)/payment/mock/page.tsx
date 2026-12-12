@@ -44,7 +44,6 @@ function MockCheckout() {
     <div className="container page-pad col gap-14 mock">
       <div className="alert warn">โหมดทดสอบ (Mock) — ยังไม่ได้ตั้งค่า BEAM_MERCHANT_ID / BEAM_API_KEY จึงไม่มีการตัดเงินจริง</div>
       <div className="card pad center-col">
-        <div className="beam-logo">BEAM</div>
         <div className="mut xs">ยอดชำระ</div>
         <div className="big">{baht(amount)}</div>
         {method === 'qr_promptpay' ? (

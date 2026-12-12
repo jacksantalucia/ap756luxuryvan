@@ -12,9 +12,15 @@ export interface LocationValue {
   coords: LatLng | null;
   /** true when the link had no coordinates and the pin was found from the place name */
   approximate?: boolean;
+  /** place name filled in from the homepage; its pin goes once the address no longer names that place */
+  preset?: string;
 }
 
 export const emptyLocation: LocationValue = { address: '', mapUrl: '', coords: null };
+
+export function presetLocation(p: { name: string; coords: LatLng } | null, approximate: boolean): LocationValue {
+  return p ? { address: p.name, mapUrl: googleMapsPinUrl(p.coords), coords: p.coords, approximate, preset: p.name } : emptyLocation;
+}
 
 /**
  * Address input + optional Google Maps pin:
@@ -37,20 +43,21 @@ export default function LocationField({
   kind: 'pickup' | 'dropoff';
   error?: string;
 }) {
-  const [open, setOpen] = useState(Boolean(value.mapUrl));
+  const [open, setOpen] = useState(Boolean(value.mapUrl) && !value.preset);
   const [status, setStatus] = useState<'idle' | 'resolving' | 'error'>('idle');
   const [msg, setMsg] = useState('');
 
   const resolve = async (url: string) => {
     const link = url.trim();
+    if (value.preset && link === value.mapUrl) return;
     if (!link) {
-      onChange({ ...value, mapUrl: '', coords: null });
+      onChange({ ...value, mapUrl: '', coords: null, preset: undefined });
       setStatus('idle');
       return;
     }
     const local = parseMapsLinkLocally(link);
     if (local) {
-      onChange({ ...value, mapUrl: link, coords: local, approximate: false });
+      onChange({ ...value, mapUrl: link, coords: local, approximate: false, preset: undefined });
       setStatus('idle');
       return;
     }
@@ -67,7 +74,7 @@ export default function LocationField({
       });
       setStatus('idle');
     } catch (e) {
-      onChange({ ...value, mapUrl: link, coords: null, approximate: false });
+      onChange({ ...value, mapUrl: link, coords: null, approximate: false, preset: undefined });
       setStatus('error');
       setMsg(
         e instanceof ApiError
@@ -95,6 +102,11 @@ export default function LocationField({
     );
   };
 
+  const setAddress = (address: string) => {
+    if (value.preset && !address.includes(value.preset)) onChange({ ...emptyLocation, address });
+    else onChange({ ...value, address });
+  };
+
   return (
     <div className="loc">
       <label className="lbl" htmlFor={`${kind}-addr`}>{label}</label>
@@ -103,13 +115,16 @@ export default function LocationField({
         <input
           id={`${kind}-addr`}
           value={value.address}
-          onChange={(e) => onChange({ ...value, address: e.target.value })}
+          onChange={(e) => setAddress(e.target.value)}
           placeholder={placeholder}
           autoComplete="street-address"
         />
         {value.coords && <span className="pin-ok" title="ปักหมุดแล้ว"><IconCheck size={16} /></span>}
       </div>
       {error && <p className="err">{error}</p>}
+      {kind === 'dropoff' && value.preset && value.address.trim() === value.preset && (
+        <p className="mut xs">เพิ่มชื่อโรงแรมหรือที่อยู่ต่อท้าย คนขับจะได้ไปส่งถูกจุด</p>
+      )}
 
       <div className="loc-actions">
         <button type="button" className="linkbtn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
@@ -134,6 +149,7 @@ export default function LocationField({
           </a>
           <div className="fld fld-sm">
             <input
+              key={value.preset ?? ''}
               aria-label={`ลิงก์ Google Maps ${label}`}
               placeholder="วางลิงก์ เช่น https://maps.app.goo.gl/…"
               defaultValue={value.mapUrl}

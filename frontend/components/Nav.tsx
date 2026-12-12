@@ -2,46 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { site } from '@/lib/site';
-import { IconCalendar, IconChat, IconHome, IconPhone, IconVan } from './Icons';
-import { useContact } from './SiteContext';
-
-export function Logo() {
-  return (
-    <Link href="/" className="logo" aria-label={site.name}>
-      <span className="logo-mark">
-        <span>AP</span>
-      </span>
-      <span className="logo-text">
-        <b>AP756</b>
-        <small>LUXURY VAN</small>
-      </span>
-    </Link>
-  );
-}
-
-export function Header() {
-  const phone = useContact().phones[0] ?? site.phones[0];
-  return (
-    <header className="topbar">
-      <div className="container topbar-in">
-        <Logo />
-        <nav className="topnav" aria-label="เมนูหลัก">
-          <Link href="/#services">บริการ</Link>
-          <Link href="/#fleet">รถของเรา</Link>
-          <Link href="/#why">ทำไมต้องเรา</Link>
-          <Link href="/#contact">ติดต่อ</Link>
-        </nav>
-        <div className="topbar-actions">
-          <a href={`tel:${phone.tel}`} className="ib" aria-label={`โทร ${phone.label}`}>
-            <IconPhone size={18} />
-          </a>
-          <Link href="/booking" className="btn btn-sm hide-mobile">จองรถตู้</Link>
-        </div>
-      </div>
-    </header>
-  );
-}
+import { IconCalendar, IconChat, IconHome, IconVan } from './Icons';
 
 export function TabBar() {
   const path = usePathname();

@@ -77,7 +77,7 @@ export function shapeFor(slug: string | undefined, body?: 'van' | 'mpv' | 'sedan
  * 90 = left side (nose pointing left), 180 = rear. `w`/`h` are the image sizes,
  * used so every view is drawn at the same scale.
  */
-export interface VanPhoto { src: string; yaw: number; w: number; h: number }
+export interface VanPhoto { src: string; yaw: number; w: number; h: number; mirror?: boolean }
 
 /**
  * Every vehicle is scaled against this one frame (the size of the ALPHARD 40 photo set),
@@ -90,11 +90,41 @@ export const PHOTO_BOX = { w: 939, h: 409 };
 const front34 = (src: string, pxW: number, pxH: number): VanPhoto => ({ src, yaw: 45, w: 698, h: Math.round((698 * pxH) / pxW) });
 
 export const vanPhotos: Record<string, VanPhoto[]> = {
+  // Full turn: 32 views, one every 4-24 degrees, all drawn at the same height. The right side is mostly
+  // real photos; a few left-side views are mirrored (mirror: true) to fill angles that weren't photographed.
   'toyota-alphard-40': [
-    { src: '/vehicles/toyota-alphard-40/front.png', yaw: 0, w: 439, h: 387 },
-    { src: '/vehicles/toyota-alphard-40/front34.png', yaw: 45, w: 698, h: 409 },
-    { src: '/vehicles/toyota-alphard-40/side.png', yaw: 90, w: 939, h: 380 },
-    { src: '/vehicles/toyota-alphard-40/rear.png', yaw: 180, w: 393, h: 396 },
+    { src: '/vehicles/toyota-alphard-40/360/a00.webp', yaw: 0, w: 425, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a01.webp', yaw: 22, w: 544, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a29.webp', yaw: 27, w: 580, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a02.webp', yaw: 31, w: 607, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a27.webp', yaw: 35, w: 631, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a26.webp', yaw: 39, w: 662, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a04.webp', yaw: 45, w: 704, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a05.webp', yaw: 52, w: 719, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a06.webp', yaw: 62, w: 870, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a07.webp', yaw: 74, w: 920, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a08.webp', yaw: 86, w: 937, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a22.webp', yaw: 100, w: 867, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a09.webp', yaw: 108, w: 818, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a21.webp', yaw: 116, w: 775, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a19.webp', yaw: 124, w: 686, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a10.webp', yaw: 132, w: 677, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a18.webp', yaw: 142, w: 617, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a17.webp', yaw: 156, w: 494, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a15.webp', yaw: 180, w: 339, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a14.webp', yaw: 194, w: 439, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a13.webp', yaw: 206, w: 499, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a12.webp', yaw: 222, w: 636, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a11.webp', yaw: 227, w: 657, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a20.webp', yaw: 233, w: 693, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a09.webp', yaw: 252, w: 818, h: 354, mirror: true },
+    { src: '/vehicles/toyota-alphard-40/360/a22.webp', yaw: 260, w: 867, h: 354, mirror: true },
+    { src: '/vehicles/toyota-alphard-40/360/a24.webp', yaw: 268, w: 906, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a25.webp', yaw: 288, w: 815, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a03.webp', yaw: 310, w: 715, h: 354 },
+    { src: '/vehicles/toyota-alphard-40/360/a26.webp', yaw: 321, w: 662, h: 354, mirror: true },
+    { src: '/vehicles/toyota-alphard-40/360/a02.webp', yaw: 329, w: 607, h: 354, mirror: true },
+    { src: '/vehicles/toyota-alphard-40/360/a01.webp', yaw: 338, w: 544, h: 354, mirror: true },
   ],
   // One front three-quarter photo each; the other side is the same photo mirrored.
   'toyota-alphard-30': [front34('/vehicles/toyota-alphard-30/front34.png', 1000, 536)],

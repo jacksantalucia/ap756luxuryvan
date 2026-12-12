@@ -5,12 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import BackButton from '@/components/BackButton';
 import { IconBag, IconBriefcase, IconCalendar, IconClock, IconNext, IconPalm, IconPlane, IconUser, IconPhone, IconUsers } from '@/components/Icons';
-import LocationField, { emptyLocation, type LocationValue } from '@/components/LocationField';
+import LocationField, { presetLocation, type LocationValue } from '@/components/LocationField';
 import Van3D from '@/components/Van3D';
 import { checkAgentRef, clearAgentRef, readAgentRef, saveAgentRef } from '@/lib/agentRef';
 import { api, ApiError } from '@/lib/api';
 import { fallbackFleet } from '@/lib/fleet';
 import { baht, estimate } from '@/lib/pricing';
+import { routeFromParams } from '@/lib/routes';
 import type { Quote, RentalType, ServiceType, Vehicle } from '@/lib/types';
 
 const TZ = '+07:00';
@@ -38,12 +39,13 @@ export default function BookingForm() {
   const router = useRouter();
   const params = useSearchParams();
 
+  const route = routeFromParams(params.get('from'), params.get('to'));
   const [step, setStep] = useState(1);
   const [fleet, setFleet] = useState<Vehicle[]>(fallbackFleet);
   const [service, setService] = useState<ServiceType>((params.get('service') as ServiceType) || 'airport');
   const [rental, setRental] = useState<RentalType>('transfer');
-  const [pickup, setPickup] = useState<LocationValue>(emptyLocation);
-  const [dropoff, setDropoff] = useState<LocationValue>(emptyLocation);
+  const [pickup, setPickup] = useState<LocationValue>(() => presetLocation(route.pickup, false));
+  const [dropoff, setDropoff] = useState<LocationValue>(() => presetLocation(route.dropoff, true));
   const [date, setDate] = useState(() => bangkokDate(1));
   const [time, setTime] = useState('09:00');
   const [endDate, setEndDate] = useState(() => bangkokDate(1));
