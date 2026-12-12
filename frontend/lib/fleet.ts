@@ -89,6 +89,22 @@ export const PHOTO_BOX = { w: 939, h: 409 };
 /** Drawn size for a single front three-quarter photo: as wide as the ALPHARD 40 one. */
 const front34 = (src: string, pxW: number, pxH: number): VanPhoto => ({ src, yaw: 45, w: 698, h: Math.round((698 * pxH) / pxW) });
 
+/**
+ * ALPHARD 30 full turn: a view every 4 degrees, as [angle, drawn width]. Made from 30 real photos; the angles
+ * that were not photographed are blended from the two nearest photos, so the turn has no jumps.
+ */
+const ALPHARD_30_TURN: [yaw: number, w: number][] = [
+  [0, 410], [4, 423], [8, 437], [12, 454], [16, 478], [20, 514], [24, 558], [28, 597], [32, 633], [36, 667],
+  [40, 698], [45, 738], [48, 763], [52, 788], [56, 808], [60, 827], [64, 847], [68, 864], [72, 878], [76, 892],
+  [80, 902], [84, 909], [88, 913], [92, 913], [96, 905], [100, 892], [104, 875], [108, 855], [112, 835], [116, 816],
+  [120, 799], [124, 780], [128, 759], [132, 737], [136, 713], [140, 687], [144, 658], [148, 622], [152, 583], [156, 541],
+  [160, 502], [164, 468], [168, 440], [172, 414], [176, 392], [180, 369], [184, 394], [188, 418], [192, 445], [196, 476],
+  [200, 511], [204, 546], [208, 583], [212, 620], [216, 658], [220, 695], [224, 723], [228, 746], [232, 766], [236, 784],
+  [240, 800], [244, 816], [248, 834], [252, 853], [256, 872], [260, 889], [264, 903], [268, 910], [272, 911], [276, 907],
+  [280, 900], [284, 889], [288, 877], [292, 862], [296, 845], [300, 827], [304, 808], [308, 788], [312, 763], [315, 738],
+  [320, 698], [324, 667], [328, 633], [332, 597], [336, 558], [340, 514], [344, 478], [348, 454], [352, 437], [356, 423],
+];
+
 export const vanPhotos: Record<string, VanPhoto[]> = {
   // Full turn: 32 views, one every 4-24 degrees, all drawn at the same height. The right side is mostly
   // real photos; a few left-side views are mirrored (mirror: true) to fill angles that weren't photographed.
@@ -126,8 +142,10 @@ export const vanPhotos: Record<string, VanPhoto[]> = {
     { src: '/vehicles/toyota-alphard-40/360/a02.webp', yaw: 329, w: 607, h: 354, mirror: true },
     { src: '/vehicles/toyota-alphard-40/360/a01.webp', yaw: 338, w: 544, h: 354, mirror: true },
   ],
+  'toyota-alphard-30': ALPHARD_30_TURN.map(([yaw, w]) => ({
+    src: `/vehicles/toyota-alphard-30/360/y${String(yaw).padStart(3, '0')}.webp`, yaw, w, h: 354,
+  })),
   // One front three-quarter photo each; the other side is the same photo mirrored.
-  'toyota-alphard-30': [front34('/vehicles/toyota-alphard-30/front34.png', 1000, 536)],
   'mercedes-benz-sprinter': [front34('/vehicles/mercedes-benz-sprinter/front34.png', 1000, 552)],
   'mercedes-benz-e-class-saloon': [front34('/vehicles/mercedes-benz-e-class-saloon/front34.png', 1000, 379)],
 };

@@ -11,13 +11,20 @@ import { PHOTO_BOX, type VanPhoto } from '@/lib/fleet';
  *  - The right-hand side (270°/315°) is the left-hand photo mirrored.
  *  - A full set (a photo every few degrees, both sides) morphs instead: neighbours share one
  *    outline that moves steadily between them while they cross-fade.
- *  - On release it settles on the nearest photo so the view ends sharp.
+ *  - The car follows the finger with a little weight, glides on after a flick, and always comes to
+ *    rest on a photo so the view ends sharp.
+ *  - A large set loads a photo every ~16 degrees first, then the ones in between.
  */
 
 interface Frame extends VanPhoto { mirror: boolean }
 
 const TILT = 0.55; // degrees of 3D tilt per degree of turn away from a photo's own angle
 const MAX_TILT = 32;
+const DRAG = 0.45; // degrees per pixel
+const FOLLOW_MS = 45; // how closely the car follows the finger
+const SETTLE_MS = 190; // how softly it comes to rest
+const GLIDE_MS = 170; // how far a flick carries
+const MAX_GLIDE = 70; // degrees
 
 const norm = (a: number) => ((a % 360) + 360) % 360;
 /** Signed shortest difference a - b in (-180, 180]. */
@@ -73,11 +80,25 @@ export default function PhotoVan360({
   const wrapRef = useRef<HTMLDivElement>(null);
   const imgRefs = useRef<(HTMLImageElement | null)[]>([]);
   const yaw = useRef(initialYaw);
-  const settleTo = useRef<number | null>(null);
-  const drag = useRef<{ x: number } | null>(null);
+  /** Where the car is heading: under the finger while dragging, a photo's angle after release. */
+  const goal = useRef<number | null>(null);
+  const drag = useRef<{ x: number; at: number; speed: number } | null>(null);
+  const loaded = useRef<Set<number>>(new Set());
   const lastInteract = useRef(0);
   const [dragging, setDragging] = useState(false);
   const [width, setWidth] = useState(0);
+
+  // Large sets: first a photo every few steps (and the opening view), so turning works right away.
+  const [allFrames, setAllFrames] = useState(false);
+  // Another vehicle in the same viewer starts over.
+  const shownPhotos = useRef(photos);
+  if (shownPhotos.current !== photos) {
+    shownPhotos.current = photos;
+    loaded.current = new Set();
+    if (allFrames) setAllFrames(false);
+  }
+  const isFirst = (f: Frame, i: number) => visibleFrames.length <= 40 || i % 4 === 0 || f.yaw === norm(initialYaw);
+  const firstCount = visibleFrames.filter(isFirst).length;
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -95,10 +116,13 @@ export default function PhotoVan360({
 
   const apply = () => {
     const a = norm(yaw.current);
-    // Neighbouring photos around the current angle.
-    let i1 = visibleFrames.findIndex((f) => f.yaw > a);
-    if (i1 === -1) i1 = 0;
-    const i0 = (i1 - 1 + visibleFrames.length) % visibleFrames.length;
+    // Neighbouring photos around the current angle. A dense set only uses photos that have arrived.
+    const usable = visibleFrames.map((_, i) => i).filter((i) => !dense || loaded.current.has(i));
+    if (!usable.length) return;
+    let n1 = usable.findIndex((i) => visibleFrames[i].yaw > a);
+    if (n1 === -1) n1 = 0;
+    const i1 = usable[n1];
+    const i0 = usable[(n1 - 1 + usable.length) % usable.length];
     const f0 = visibleFrames[i0];
     const f1 = visibleFrames[i1];
     const span = norm(f1.yaw - f0.yaw) || 360;
@@ -118,11 +142,12 @@ export default function PhotoVan360({
         // background flashes through the car at every swap. Added together (plus-lighter) they
         // stay fully opaque; without it, keep the outgoing photo solid underneath the incoming one.
         const opacity = additive
-          ? i === i0 ? 1 - blend : i === i1 ? blend : 0
+          ? i0 === i1 ? (i === i0 ? 1 : 0) : i === i0 ? 1 - blend : i === i1 ? blend : 0
           : i === i0 ? (blend >= 1 ? 0 : 1) : i === i1 ? blend : 0;
         if (!additive) img.style.zIndex = i === i1 ? '2' : '1';
         img.style.opacity = String(opacity);
         img.style.visibility = opacity < 0.01 ? 'hidden' : 'visible';
+        img.style.willChange = opacity < 0.01 ? 'auto' : 'transform, opacity';
         // Hidden photos still take up layout: keep them centred so they never widen the page.
         if (opacity < 0.01) {
           img.style.transform = 'translateX(-50%)';
@@ -163,14 +188,15 @@ export default function PhotoVan360({
       // Turn at a fixed speed per second, whatever the device's frame rate.
       const dt = Math.min(50, now - prev);
       prev = now;
-      if (visible && !drag.current) {
-        if (settleTo.current !== null) {
-          const d = diff(settleTo.current, yaw.current);
-          if (Math.abs(d) < 0.3) {
-            yaw.current = settleTo.current;
-            settleTo.current = null;
+      if (visible) {
+        if (goal.current !== null) {
+          const d = goal.current - yaw.current;
+          if (Math.abs(d) < 0.04) {
+            yaw.current = goal.current;
+            if (!drag.current) goal.current = null;
           } else {
-            yaw.current += d * 0.12;
+            // Close the same share of the gap per millisecond, whatever the frame rate.
+            yaw.current += d * (1 - Math.exp(-dt / (drag.current ? FOLLOW_MS : SETTLE_MS)));
           }
           apply();
         } else if (autoRotate && !reduce && performance.now() - lastInteract.current > 3000) {
@@ -194,8 +220,8 @@ export default function PhotoVan360({
 
   const onDown = (e: React.PointerEvent) => {
     if (!interactive) return;
-    drag.current = { x: e.clientX };
-    settleTo.current = null;
+    drag.current = { x: e.clientX, at: e.timeStamp, speed: 0 };
+    goal.current = yaw.current; // catches the car if it is still gliding
     try {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     } catch {
@@ -204,21 +230,38 @@ export default function PhotoVan360({
     setDragging(true);
   };
   const onMove = (e: React.PointerEvent) => {
-    if (!drag.current) return;
-    const dx = e.clientX - drag.current.x;
-    drag.current = { x: e.clientX };
-    yaw.current -= dx * 0.45;
-    apply();
+    const d = drag.current;
+    if (!d) return;
+    const turn = -(e.clientX - d.x) * DRAG;
+    const ms = Math.max(1, e.timeStamp - d.at);
+    d.speed = d.speed * 0.6 + (turn / ms) * 0.4;
+    d.x = e.clientX;
+    d.at = e.timeStamp;
+    goal.current = (goal.current ?? yaw.current) + turn;
   };
-  const onUp = () => {
-    if (!drag.current) return;
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
     drag.current = null;
     lastInteract.current = performance.now();
     setDragging(false);
-    // Settle on the nearest photo.
-    const a = norm(yaw.current);
+    // A flick carries on a little; a finger that stopped before lifting does not.
+    const still = e.timeStamp - d.at > 80 || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const glide = still ? 0 : Math.max(-MAX_GLIDE, Math.min(MAX_GLIDE, d.speed * GLIDE_MS));
+    const end = (goal.current ?? yaw.current) + glide;
+    // Come to rest on the nearest photo.
+    const a = norm(end);
     const nearest = visibleFrames.reduce((best, f) => (Math.abs(diff(a, f.yaw)) < Math.abs(diff(a, best.yaw)) ? f : best));
-    settleTo.current = yaw.current + diff(nearest.yaw, a);
+    goal.current = end + diff(nearest.yaw, a);
+  };
+  const onPhoto = (i: number, img: HTMLImageElement) => {
+    // Unpacked ahead of time, so the first turn does not stutter.
+    const ready = () => {
+      loaded.current.add(i);
+      if (loaded.current.size >= firstCount) setAllFrames(true);
+      apply();
+    };
+    img.decode().then(ready, ready);
   };
 
   return (
@@ -238,7 +281,7 @@ export default function PhotoVan360({
       {/* isolation: the photos add up among themselves, not onto the background glow. */}
       <div className="pv-stage" style={dense ? { isolation: 'isolate', perspective: 'none' } : undefined}>
         {scale > 0 &&
-          visibleFrames.map((f, i) => (
+          visibleFrames.map((f, i) => (allFrames || isFirst(f, i)) && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={`${f.src}-${f.mirror}`}
@@ -258,7 +301,7 @@ export default function PhotoVan360({
                 transformOrigin: dense ? '50% 100%' : undefined,
                 mixBlendMode: dense && additive ? 'plus-lighter' : undefined,
               }}
-              onLoad={apply}
+              onLoad={(e) => onPhoto(i, e.currentTarget)}
             />
           ))}
       </div>
