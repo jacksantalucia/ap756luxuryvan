@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Payment;
+use App\Models\Vehicle;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VehicleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,6 +19,18 @@ class PublicBookingTest extends TestCase
     {
         parent::setUp();
         $this->seed([VehicleSeeder::class, RoleSeeder::class]);
+    }
+
+    public function test_seeding_again_keeps_the_fleet_as_staff_left_it(): void
+    {
+        Vehicle::where('slug', 'toyota-alphard-40')->update(['base_fare' => 9999]);
+        Vehicle::where('slug', 'toyota-alphard-30')->delete();
+        $count = Vehicle::count();
+
+        $this->seed(VehicleSeeder::class);
+
+        $this->assertEquals(9999, Vehicle::where('slug', 'toyota-alphard-40')->value('base_fare'));
+        $this->assertSame($count, Vehicle::count());
     }
 
     private function book(): string

@@ -19,6 +19,12 @@ class VehicleSeeder extends Seeder
 {
     public function run(): void
     {
+        // Starting fleet for an empty system only. Docker seeds on every start: prices edited and
+        // vehicles deleted in the back office must stay that way.
+        if (Vehicle::exists()) {
+            return;
+        }
+
         $front = ['t' => 'front', 'name' => 'เบาะหน้าข้างคนขับ', 'f' => ['เข็มขัดนิรภัย 3 จุด', 'ช่องชาร์จ USB']];
         $driver = ['t' => 'driver', 'name' => 'คนขับมืออาชีพ', 'f' => ['ใบขับขี่สาธารณะ', 'แต่งกายสุภาพ']];
         $gap = ['t' => 'gap'];
@@ -84,7 +90,7 @@ class VehicleSeeder extends Seeder
         ];
 
         foreach ($fleet as $v) {
-            Vehicle::updateOrCreate(['slug' => $v['slug']], $v);
+            Vehicle::create($v);
         }
     }
 }
