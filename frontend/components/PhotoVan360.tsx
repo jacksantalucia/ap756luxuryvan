@@ -119,6 +119,9 @@ export default function PhotoVan360({
 
   const apply = () => {
     const a = norm(yaw.current);
+    // The car first appears at its opening angle, not at whichever photo happens to arrive first.
+    const opening = visibleFrames.findIndex((f) => f.yaw === a);
+    if (dense && opening >= 0 && a === norm(initialYaw) && !loaded.current.has(opening)) return;
     // Neighbouring photos around the current angle. A dense set only uses photos that have arrived.
     const usable = visibleFrames.map((_, i) => i).filter((i) => !dense || loaded.current.has(i));
     if (!usable.length) return;
@@ -295,6 +298,7 @@ export default function PhotoVan360({
               alt=""
               draggable={false}
               decoding="async"
+              fetchPriority={f.yaw === norm(initialYaw) ? 'high' : 'auto'}
               className="pv-frame"
               style={{
                 width: f.w * scale,

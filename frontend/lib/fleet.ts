@@ -110,15 +110,18 @@ const ALPHARD_30_TURN: [yaw: number, w: number][] = [
 ];
 
 /**
- * ALPHARD 40 full turn: 30 studio photos from one fixed camera, as [angle, drawn width, drawn height].
+ * ALPHARD 40 full turn: 32 studio photos from one fixed camera, as [angle, drawn width, drawn height].
+ * Sized so the roof is always 354 above the ground (like the ALPHARD 30): the car never bobs up and down while
+ * turning. Where the roof antenna shows, the photo is drawn that much taller.
  * Angles are read from the car's proportions in each photo. Both sides were photographed, so nothing is mirrored.
  */
 const ALPHARD_40_TURN: [yaw: number, w: number, h: number][] = [
-  [0, 427, 360], [12, 459, 363], [22, 533, 363], [39, 693, 359], [45, 740, 355], [52, 770, 360],
-  [67, 859, 347], [79, 875, 342], [90, 867, 336], [104, 871, 351], [113, 850, 362], [136, 722, 365],
-  [145, 649, 368], [153, 575, 373], [167, 453, 377], [180, 383, 375], [198, 487, 376], [210, 603, 372],
-  [221, 711, 366], [226, 721, 364], [237, 786, 364], [242, 807, 363], [253, 859, 351], [270, 867, 336],
-  [281, 870, 339], [298, 834, 358], [315, 739, 355], [323, 677, 359], [337, 551, 363], [348, 453, 363],
+  [0, 422, 356], [12, 451, 356], [22, 525, 357], [39, 688, 357], [45, 745, 357], [52, 762, 357],
+  [62, 834, 357], [67, 885, 358], [79, 918, 359], [90, 933, 362], [104, 906, 365], [113, 859, 366],
+  [136, 726, 368], [145, 648, 368], [153, 567, 368], [167, 442, 368], [180, 375, 367], [198, 476, 368],
+  [210, 597, 368], [221, 714, 368], [226, 728, 368], [237, 794, 367], [242, 816, 366], [253, 891, 365],
+  [270, 933, 362], [281, 925, 361], [293, 885, 358], [298, 832, 357], [315, 743, 357], [323, 673, 357],
+  [337, 540, 356], [348, 445, 356],
 ];
 
 /**
