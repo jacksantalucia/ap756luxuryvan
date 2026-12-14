@@ -77,10 +77,14 @@ export function shapeFor(slug: string | undefined, body?: 'van' | 'mpv' | 'sedan
  * 90 = left side (nose pointing left), 180 = rear. `w`/`h` are the image sizes,
  * used so every view is drawn at the same scale.
  */
-export interface VanPhoto { src: string; yaw: number; w: number; h: number; mirror?: boolean }
+export interface VanPhoto {
+  src: string; yaw: number; w: number; h: number; mirror?: boolean;
+  /** Generated in-between view: shown while turning, never rested on. */
+  tween?: boolean;
+}
 
 /**
- * Every vehicle is scaled against this one frame (the size of the ALPHARD 40 photo set),
+ * Every vehicle is scaled against this one frame (the size of the first ALPHARD 40 photo set),
  * so all cars appear the same size in cards, pages and charts. A photo's w/h is its drawn
  * size inside this frame, not its pixel size.
  */
@@ -105,43 +109,40 @@ const ALPHARD_30_TURN: [yaw: number, w: number][] = [
   [320, 698], [324, 667], [328, 633], [332, 597], [336, 558], [340, 514], [344, 478], [348, 454], [352, 437], [356, 423],
 ];
 
+/**
+ * ALPHARD 40 full turn: 30 studio photos from one fixed camera, as [angle, drawn width, drawn height].
+ * Angles are read from the car's proportions in each photo. Both sides were photographed, so nothing is mirrored.
+ */
+const ALPHARD_40_TURN: [yaw: number, w: number, h: number][] = [
+  [0, 427, 360], [12, 459, 363], [22, 533, 363], [39, 693, 359], [45, 740, 355], [52, 770, 360],
+  [67, 859, 347], [79, 875, 342], [90, 867, 336], [104, 871, 351], [113, 850, 362], [136, 722, 365],
+  [145, 649, 368], [153, 575, 373], [167, 453, 377], [180, 383, 375], [198, 487, 376], [210, 603, 372],
+  [221, 711, 366], [226, 721, 364], [237, 786, 364], [242, 807, 363], [253, 859, 351], [270, 867, 336],
+  [281, 870, 339], [298, 834, 358], [315, 739, 355], [323, 677, 359], [337, 551, 363], [348, 453, 363],
+];
+
+/**
+ * The photos (y###.webp) plus generated in-between views (t###.webp) about every 4 degrees, so the car turns
+ * without double images. The in-between angles must match the files: same rounding as when they were made.
+ */
+function alphard40(): VanPhoto[] {
+  const file = (kind: 'y' | 't', yaw: number) => `/vehicles/toyota-alphard-40/360/${kind}${String(yaw).padStart(3, '0')}.webp`;
+  return ALPHARD_40_TURN.flatMap(([yaw, w, h], i) => {
+    const [nextYaw, w1, h1] = ALPHARD_40_TURN[i + 1] ?? [360, ALPHARD_40_TURN[0][1], ALPHARD_40_TURN[0][2]];
+    const gap = nextYaw - yaw;
+    const steps = Math.max(1, Math.round(gap / 4));
+    const views: VanPhoto[] = [{ src: file('y', yaw), yaw, w, h }];
+    for (let s = 1; s < steps; s++) {
+      const at = Math.round(yaw + (gap * s) / steps);
+      const t = (at - yaw) / gap;
+      views.push({ src: file('t', at), yaw: at, w: Math.round(w + (w1 - w) * t), h: Math.round(h + (h1 - h) * t), tween: true });
+    }
+    return views;
+  });
+}
+
 export const vanPhotos: Record<string, VanPhoto[]> = {
-  // Full turn: 32 views, one every 4-24 degrees, all drawn at the same height. The right side is mostly
-  // real photos; a few left-side views are mirrored (mirror: true) to fill angles that weren't photographed.
-  'toyota-alphard-40': [
-    { src: '/vehicles/toyota-alphard-40/360/a00.webp', yaw: 0, w: 425, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a01.webp', yaw: 22, w: 544, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a29.webp', yaw: 27, w: 580, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a02.webp', yaw: 31, w: 607, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a27.webp', yaw: 35, w: 631, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a26.webp', yaw: 39, w: 662, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a04.webp', yaw: 45, w: 704, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a05.webp', yaw: 52, w: 719, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a06.webp', yaw: 62, w: 870, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a07.webp', yaw: 74, w: 920, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a08.webp', yaw: 86, w: 937, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a22.webp', yaw: 100, w: 867, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a09.webp', yaw: 108, w: 818, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a21.webp', yaw: 116, w: 775, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a19.webp', yaw: 124, w: 686, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a10.webp', yaw: 132, w: 677, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a18.webp', yaw: 142, w: 617, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a17.webp', yaw: 156, w: 494, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a15.webp', yaw: 180, w: 339, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a14.webp', yaw: 194, w: 439, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a13.webp', yaw: 206, w: 499, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a12.webp', yaw: 222, w: 636, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a11.webp', yaw: 227, w: 657, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a20.webp', yaw: 233, w: 693, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a09.webp', yaw: 252, w: 818, h: 354, mirror: true },
-    { src: '/vehicles/toyota-alphard-40/360/a22.webp', yaw: 260, w: 867, h: 354, mirror: true },
-    { src: '/vehicles/toyota-alphard-40/360/a24.webp', yaw: 268, w: 906, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a25.webp', yaw: 288, w: 815, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a03.webp', yaw: 310, w: 715, h: 354 },
-    { src: '/vehicles/toyota-alphard-40/360/a26.webp', yaw: 321, w: 662, h: 354, mirror: true },
-    { src: '/vehicles/toyota-alphard-40/360/a02.webp', yaw: 329, w: 607, h: 354, mirror: true },
-    { src: '/vehicles/toyota-alphard-40/360/a01.webp', yaw: 338, w: 544, h: 354, mirror: true },
-  ],
+  'toyota-alphard-40': alphard40(),
   'toyota-alphard-30': ALPHARD_30_TURN.map(([yaw, w]) => ({
     src: `/vehicles/toyota-alphard-30/360/y${String(yaw).padStart(3, '0')}.webp`, yaw, w, h: 354,
   })),

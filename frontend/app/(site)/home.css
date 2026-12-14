@@ -25,7 +25,8 @@
 .hn-lights { position: absolute; inset: 0; }
 .hn-lights canvas { display: block; width: 100%; height: 100%; }
 .hn-hero-in { position: relative; display: flex; flex-direction: column; gap: 20px; }
-.hn-hero h1 .grad { filter: drop-shadow(0 0 22px rgba(224, 36, 56, .55)); }
+/* Flat red, wide like the lettering on a car's tailgate. The stroke matches the bold Thai (Krona has one weight); line-height 0 keeps the Thai line spacing. */
+.hn-hero h1 .hn-vip { font-family: var(--font-krona), var(--font-prompt), sans-serif; font-weight: 400; font-size: .82em; line-height: 0; letter-spacing: .02em; color: var(--red); -webkit-text-stroke: .035em var(--red); paint-order: stroke fill; }
 .hn-showcase { position: relative; }
 .hn-showcase .showcase-ring { border-color: rgba(255, 90, 104, .55); box-shadow: 0 0 70px rgba(224, 36, 56, .45), inset 0 0 50px rgba(224, 36, 56, .3); }
 .hn-showcase::before {

@@ -13,7 +13,8 @@ import { PHOTO_BOX, type VanPhoto } from '@/lib/fleet';
  *    outline that moves steadily between them while they cross-fade.
  *  - The car follows the finger with a little weight, glides on after a flick, and always comes to
  *    rest on a photo so the view ends sharp.
- *  - A large set loads a photo every ~16 degrees first, then the ones in between.
+ *  - A large set loads a photo every ~16 degrees first, then the ones in between. If it has generated
+ *    in-between views (tween), the real photos load first and the car only ever rests on those.
  */
 
 interface Frame extends VanPhoto { mirror: boolean }
@@ -97,7 +98,9 @@ export default function PhotoVan360({
     loaded.current = new Set();
     if (allFrames) setAllFrames(false);
   }
-  const isFirst = (f: Frame, i: number) => visibleFrames.length <= 40 || i % 4 === 0 || f.yaw === norm(initialYaw);
+  const hasTweens = visibleFrames.some((f) => f.tween);
+  const isFirst = (f: Frame, i: number) =>
+    visibleFrames.length <= 40 || (hasTweens ? !f.tween : i % 4 === 0) || f.yaw === norm(initialYaw);
   const firstCount = visibleFrames.filter(isFirst).length;
 
   useEffect(() => {
@@ -251,7 +254,7 @@ export default function PhotoVan360({
     const end = (goal.current ?? yaw.current) + glide;
     // Come to rest on the nearest photo.
     const a = norm(end);
-    const nearest = visibleFrames.reduce((best, f) => (Math.abs(diff(a, f.yaw)) < Math.abs(diff(a, best.yaw)) ? f : best));
+    const nearest = visibleFrames.filter((f) => !f.tween).reduce((best, f) => (Math.abs(diff(a, f.yaw)) < Math.abs(diff(a, best.yaw)) ? f : best));
     goal.current = end + diff(nearest.yaw, a);
   };
   const onPhoto = (i: number, img: HTMLImageElement) => {

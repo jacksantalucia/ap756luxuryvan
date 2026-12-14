@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Prompt } from 'next/font/google';
+import { Krona_One, Prompt } from 'next/font/google';
 import { AgentRefCapture } from '@/components/AgentRefCapture';
 import { NavTracker } from '@/components/BackButton';
 import { ContactFab } from '@/components/ContactLinks';
@@ -16,6 +16,9 @@ const prompt = Prompt({
   display: 'swap',
   variable: '--font-prompt',
 });
+
+// Wide badge lettering for "VIP" in the homepage headline.
+const krona = Krona_One({ subsets: ['latin'], weight: '400', display: 'swap', variable: '--font-krona' });
 
 export const metadata: Metadata = {
   title: { default: `${site.name} | ${site.tagline}`, template: `%s | ${site.name}` },
@@ -34,7 +37,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const content = await getSiteContent();
   return (
-    <html lang="th" className={prompt.variable}>
+    <html lang="th" className={`${prompt.variable} ${krona.variable}`}>
       <body>
         <SiteProvider contact={content.contact}>
           <NavTracker />

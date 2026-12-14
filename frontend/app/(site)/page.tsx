@@ -62,11 +62,11 @@ export default async function Home() {
               </span>
               {hero.title && hero.title !== 'เช่ารถตู้ VIP พร้อมคนขับ' ? (
                 <h1>
-                  {hero.title.split(/(VIP)/).map((part, i) => (part === 'VIP' ? <span key={i} className="grad">VIP</span> : part))}
+                  {hero.title.split(/(VIP)/).map((part, i) => (part === 'VIP' ? <span key={i} className="hn-vip">VIP</span> : part))}
                 </h1>
               ) : (
                 <h1>
-                  เช่ารถตู้ <span className="grad">VIP</span>
+                  เช่ารถตู้ <span className="hn-vip">VIP</span>
                   <br />
                   พร้อมคนขับ
                 </h1>
