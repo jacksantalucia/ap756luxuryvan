@@ -10,10 +10,10 @@ import ScrollIntro from '@/components/home-next/ScrollIntro';
 import TripBar from '@/components/home-next/TripBar';
 import { IconCard, IconNext, IconQr } from '@/components/Icons';
 import VehicleCard from '@/components/VehicleCard';
-import { getFleet } from '@/lib/api';
+import { getFleet, getSiteContent } from '@/lib/serverData';
 import { destinationsFrom } from '@/lib/routes';
 import { site } from '@/lib/site';
-import { getSiteContent, safeHref } from '@/lib/siteContent';
+import { safeHref } from '@/lib/siteContent';
 import './home-next.css';
 
 // Mockup of the redesigned homepage, on live CMS/API data. Not linked, not indexed;

@@ -1,5 +1,4 @@
 import { DEFAULT_STOPS, type JourneyStop } from './journey';
-import { API_URL } from './api';
 import { site } from './site';
 
 /** Content managed in the back-office CMS (contacts, hero text, announcements, FAQ). */
@@ -45,23 +44,6 @@ export const fallbackContent: SiteContent = {
   faqs: [],
   thai_journey: { scenes: DEFAULT_STOPS },
 };
-
-/** Server-side fetch with a 60s cache; falls back to the built-in defaults if the API is down. */
-export async function getSiteContent(): Promise<SiteContent> {
-  const base = process.env.API_URL_INTERNAL || API_URL;
-  try {
-    const res = await fetch(`${base}/site`, { headers: { Accept: 'application/json' }, next: { revalidate: 60 } });
-    if (!res.ok) return fallbackContent;
-    const data = (await res.json()) as SiteContent;
-    return {
-      ...fallbackContent,
-      ...data,
-      contact: { ...fallbackContent.contact, ...data.contact, phones: data.contact?.phones?.length ? data.contact.phones : fallbackContent.contact.phones },
-    };
-  } catch {
-    return fallbackContent;
-  }
-}
 
 /** Only allow site-relative or http(s) links from CMS content. */
 export const safeHref = (u: string | null | undefined) => (u && /^(\/(?!\/)|https?:\/\/)/.test(u) ? u : undefined);

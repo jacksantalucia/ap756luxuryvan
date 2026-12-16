@@ -11,10 +11,10 @@ import TripBar from '@/components/home-next/TripBar';
 import { IconCard, IconNext, IconQr } from '@/components/Icons';
 import TripStrip from '@/components/TripStrip';
 import VehicleCard from '@/components/VehicleCard';
-import { getFleet } from '@/lib/api';
+import { getFleet, getSiteContent } from '@/lib/serverData';
 import { destinationsFrom } from '@/lib/routes';
 import { site } from '@/lib/site';
-import { getSiteContent, safeHref } from '@/lib/siteContent';
+import { safeHref } from '@/lib/siteContent';
 import './home.css';
 
 export default async function Home() {

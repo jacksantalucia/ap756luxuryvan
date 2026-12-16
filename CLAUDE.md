@@ -65,4 +65,3 @@ cd backend; php artisan test       # ใช้ฐานข้อมูล ap756_
 
 - commit และ push เฉพาะเมื่อผู้ใช้สั่ง ทำงานบน `main`
 - ใช้อีเมล noreply ของ GitHub ตามที่ commit ก่อนหน้าใช้ ห้ามใส่อีเมลส่วนตัว
-- `docs/present/` ตั้งใจไม่ commit

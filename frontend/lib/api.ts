@@ -1,8 +1,6 @@
-import { fallbackFleet } from './fleet';
 import type { Booking, LatLng, Quote, RentalType, ServiceType, Vehicle } from './types';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api';
-const SERVER_API_URL = process.env.API_URL_INTERNAL || API_URL;
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public errors: Record<string, string[]> = {}) {
@@ -10,9 +8,9 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit & { server?: boolean }): Promise<T> {
-  const base = init?.server ? SERVER_API_URL : API_URL;
-  const res = await fetch(`${base}${path}`, {
+/** Browser calls to the API. Server pages read through lib/serverData.ts instead. */
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   });
@@ -21,23 +19,6 @@ async function request<T>(path: string, init?: RequestInit & { server?: boolean 
     throw new ApiError(body.message ?? 'เกิดข้อผิดพลาด กรุณาลองใหม่', res.status, body.errors ?? {});
   }
   return body as T;
-}
-
-/** Server components: fleet with offline fallback. */
-export async function getFleet(): Promise<Vehicle[]> {
-  try {
-    return await request<Vehicle[]>('/vehicles', { server: true, next: { revalidate: 60 } } as RequestInit);
-  } catch {
-    return fallbackFleet;
-  }
-}
-
-export async function getVehicle(slug: string): Promise<Vehicle | null> {
-  try {
-    return await request<Vehicle>(`/vehicles/${slug}`, { server: true, next: { revalidate: 60 } } as RequestInit);
-  } catch {
-    return fallbackFleet.find((v) => v.slug === slug) ?? null;
-  }
 }
 
 export interface TripInput {

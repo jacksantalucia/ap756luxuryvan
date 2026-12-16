@@ -5,10 +5,9 @@ import BackButton from '@/components/BackButton';
 import { IconBag, IconCheck, IconNext, IconPhone, IconStar, IconUsers } from '@/components/Icons';
 import SeatMap3D from '@/components/SeatMap3D';
 import Van3D from '@/components/Van3D';
-import { getFleet, getVehicle } from '@/lib/api';
+import { getFleet, getSiteContent, getVehicle } from '@/lib/serverData';
 import { baht } from '@/lib/pricing';
 import { site } from '@/lib/site';
-import { getSiteContent } from '@/lib/siteContent';
 
 // Vehicles added in the CMS after the build are rendered on first visit;
 // content and prices refresh every 60 seconds.

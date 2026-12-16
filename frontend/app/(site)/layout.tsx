@@ -7,7 +7,7 @@ import Header from '@/components/Header';
 import { TabBar } from '@/components/Nav';
 import { SiteProvider } from '@/components/SiteContext';
 import { site } from '@/lib/site';
-import { getSiteContent } from '@/lib/siteContent';
+import { getSiteContent } from '@/lib/serverData';
 import './globals.css';
 
 const prompt = Prompt({
