@@ -94,22 +94,6 @@ export const PHOTO_BOX = { w: 939, h: 409 };
 const front34 = (src: string, pxW: number, pxH: number): VanPhoto => ({ src, yaw: 45, w: 698, h: Math.round((698 * pxH) / pxW) });
 
 /**
- * ALPHARD 30 full turn: a view every 4 degrees, as [angle, drawn width]. Made from 30 real photos; the angles
- * that were not photographed are blended from the two nearest photos, so the turn has no jumps.
- */
-const ALPHARD_30_TURN: [yaw: number, w: number][] = [
-  [0, 410], [4, 423], [8, 437], [12, 454], [16, 478], [20, 514], [24, 558], [28, 597], [32, 633], [36, 667],
-  [40, 698], [45, 738], [48, 763], [52, 788], [56, 808], [60, 827], [64, 847], [68, 864], [72, 878], [76, 892],
-  [80, 902], [84, 909], [88, 913], [92, 913], [96, 905], [100, 892], [104, 875], [108, 855], [112, 835], [116, 816],
-  [120, 799], [124, 780], [128, 759], [132, 737], [136, 713], [140, 687], [144, 658], [148, 622], [152, 583], [156, 541],
-  [160, 502], [164, 468], [168, 440], [172, 414], [176, 392], [180, 369], [184, 394], [188, 418], [192, 445], [196, 476],
-  [200, 511], [204, 546], [208, 583], [212, 620], [216, 658], [220, 695], [224, 723], [228, 746], [232, 766], [236, 784],
-  [240, 800], [244, 816], [248, 834], [252, 853], [256, 872], [260, 889], [264, 903], [268, 910], [272, 911], [276, 907],
-  [280, 900], [284, 889], [288, 877], [292, 862], [296, 845], [300, 827], [304, 808], [308, 788], [312, 763], [315, 738],
-  [320, 698], [324, 667], [328, 633], [332, 597], [336, 558], [340, 514], [344, 478], [348, 454], [352, 437], [356, 423],
-];
-
-/**
  * ALPHARD 40 full turn: the designer's 32 studio photos from one fixed camera, one every 11.25°, real photos only
  * (v00 = front, v24 = left side, v48 = rear; the files numbered in between are generated views the lab page compares).
  * Every photo is cut from the same rectangle of the camera frame and drawn the same size, so the car stays exactly
@@ -118,15 +102,22 @@ const ALPHARD_30_TURN: [yaw: number, w: number][] = [
  */
 export const ALPHARD_40_VIEW = { w: 889, h: 385 };
 export const alphard40View = (n: number) => `/vehicles/toyota-alphard-40/360/v${String(n).padStart(2, '0')}.webp`;
-function alphard40(): VanPhoto[] {
-  return Array.from({ length: 32 }, (_, i) => ({ src: alphard40View(i * 3), yaw: i * 11.25, ...ALPHARD_40_VIEW }));
-}
+
+/**
+ * ALPHARD 30 full turn: 32 studio photos from one fixed camera, one every 11.25° (v00 = front, v08 = left side,
+ * v16 = rear), cut and drawn the same way as the ALPHARD 40 set. Sized so the 45° view (cards) is as large as with
+ * the earlier photo set.
+ */
+const ALPHARD_30_VIEW = { w: 863, h: 369 };
+const alphard30View = (n: number) => `/vehicles/toyota-alphard-30/360/v${String(n).padStart(2, '0')}.webp`;
+
+/** A full turn of 32 photos, one every 11.25° from the front, all drawn the same size. */
+const turn32 = (src: (i: number) => string, view: { w: number; h: number }): VanPhoto[] =>
+  Array.from({ length: 32 }, (_, i) => ({ src: src(i), yaw: i * 11.25, ...view }));
 
 export const vanPhotos: Record<string, VanPhoto[]> = {
-  'toyota-alphard-40': alphard40(),
-  'toyota-alphard-30': ALPHARD_30_TURN.map(([yaw, w]) => ({
-    src: `/vehicles/toyota-alphard-30/360/y${String(yaw).padStart(3, '0')}.webp`, yaw, w, h: 354,
-  })),
+  'toyota-alphard-40': turn32((i) => alphard40View(i * 3), ALPHARD_40_VIEW),
+  'toyota-alphard-30': turn32(alphard30View, ALPHARD_30_VIEW),
   // One front three-quarter photo each; the other side is the same photo mirrored.
   'mercedes-benz-sprinter': [front34('/vehicles/mercedes-benz-sprinter/front34.png', 1000, 552)],
   'mercedes-benz-e-class-saloon': [front34('/vehicles/mercedes-benz-e-class-saloon/front34.png', 1000, 379)],
@@ -139,7 +130,10 @@ export const vanPhotos: Record<string, VanPhoto[]> = {
 export const flipbookTurns = new Set(['toyota-alphard-40', 'toyota-alphard-30']);
 
 /** Stills for lists and charts where a turn's own 45° view would bring its framing's empty margins along. */
-const stills: Record<string, string> = { 'toyota-alphard-40': '/vehicles/toyota-alphard-40/360/thumb.webp' };
+const stills: Record<string, string> = {
+  'toyota-alphard-40': '/vehicles/toyota-alphard-40/360/thumb.webp',
+  'toyota-alphard-30': '/vehicles/toyota-alphard-30/360/thumb.webp',
+};
 
 /** One still photo of the vehicle (front three-quarter), for lists and charts. */
 export function vehicleThumb(slug: string | null | undefined): string | null {
