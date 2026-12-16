@@ -38,7 +38,7 @@
 
 ## ภาพรถ 360°
 
-- ข้อมูลอยู่ใน `frontend/lib/fleet.ts` (`vanPhotos`) ตัวแสดงผลคือ `frontend/components/PhotoVan360.tsx`
+- ข้อมูลอยู่ใน `frontend/lib/fleet.ts` (`vanPhotos`) รุ่นที่มีภาพรอบคันอยู่ใน `flipbookTurns` (ALPHARD 40, ALPHARD 30) ใช้ `frontend/components/FlipVan360.tsx` ที่แสดงทีละภาพ ไม่ผสมภาพ และหมุนแบบเดียวกับ `preview_360.html` ของดีไซเนอร์ ส่วนรุ่นที่มีภาพเดียวใช้ `PhotoVan360.tsx`
 - มุม: 0 = หน้า, 90 = ด้านซ้ายของรถ, 180 = ท้าย ทุกรุ่นต้องมีภาพมุม 45 เพราะการ์ดใช้ภาพนี้
 - รถต้อง **ไม่หมุนเอง** หมุนเมื่อผู้ใช้ลากเท่านั้น
 - ไม่ใช้และไม่เสนอ Blender

@@ -110,38 +110,16 @@ const ALPHARD_30_TURN: [yaw: number, w: number][] = [
 ];
 
 /**
- * ALPHARD 40 full turn: 32 studio photos from one fixed camera, as [angle, drawn width, drawn height].
- * Sized so the roof is always 354 above the ground (like the ALPHARD 30): the car never bobs up and down while
- * turning. Where the roof antenna shows, the photo is drawn that much taller.
- * Angles are read from the car's proportions in each photo. Both sides were photographed, so nothing is mirrored.
+ * ALPHARD 40 full turn: the designer's 32 studio photos from one fixed camera, one every 11.25°, real photos only
+ * (v00 = front, v24 = left side, v48 = rear; the files numbered in between are generated views the lab page compares).
+ * Every photo is cut from the same rectangle of the camera frame and drawn the same size, so the car stays exactly
+ * where the camera saw it, as on a real turntable: it looks a little larger from the front and back (they come nearer
+ * the camera) than from the side. Sized so the 45° view (cards) is as large as with the earlier photo set.
  */
-const ALPHARD_40_TURN: [yaw: number, w: number, h: number][] = [
-  [0, 422, 356], [12, 451, 356], [22, 525, 357], [39, 688, 357], [45, 745, 357], [52, 762, 357],
-  [62, 834, 357], [67, 885, 358], [79, 918, 359], [90, 933, 362], [104, 906, 365], [113, 859, 366],
-  [136, 726, 368], [145, 648, 368], [153, 567, 368], [167, 442, 368], [180, 375, 367], [198, 476, 368],
-  [210, 597, 368], [221, 714, 368], [226, 728, 368], [237, 794, 367], [242, 816, 366], [253, 891, 365],
-  [270, 933, 362], [281, 925, 361], [293, 885, 358], [298, 832, 357], [315, 743, 357], [323, 673, 357],
-  [337, 540, 356], [348, 445, 356],
-];
-
-/**
- * The photos (y###.webp) plus generated in-between views (t###.webp) about every 4 degrees, so the car turns
- * without double images. The in-between angles must match the files: same rounding as when they were made.
- */
+export const ALPHARD_40_VIEW = { w: 889, h: 385 };
+export const alphard40View = (n: number) => `/vehicles/toyota-alphard-40/360/v${String(n).padStart(2, '0')}.webp`;
 function alphard40(): VanPhoto[] {
-  const file = (kind: 'y' | 't', yaw: number) => `/vehicles/toyota-alphard-40/360/${kind}${String(yaw).padStart(3, '0')}.webp`;
-  return ALPHARD_40_TURN.flatMap(([yaw, w, h], i) => {
-    const [nextYaw, w1, h1] = ALPHARD_40_TURN[i + 1] ?? [360, ALPHARD_40_TURN[0][1], ALPHARD_40_TURN[0][2]];
-    const gap = nextYaw - yaw;
-    const steps = Math.max(1, Math.round(gap / 4));
-    const views: VanPhoto[] = [{ src: file('y', yaw), yaw, w, h }];
-    for (let s = 1; s < steps; s++) {
-      const at = Math.round(yaw + (gap * s) / steps);
-      const t = (at - yaw) / gap;
-      views.push({ src: file('t', at), yaw: at, w: Math.round(w + (w1 - w) * t), h: Math.round(h + (h1 - h) * t), tween: true });
-    }
-    return views;
-  });
+  return Array.from({ length: 32 }, (_, i) => ({ src: alphard40View(i * 3), yaw: i * 11.25, ...ALPHARD_40_VIEW }));
 }
 
 export const vanPhotos: Record<string, VanPhoto[]> = {
@@ -154,8 +132,18 @@ export const vanPhotos: Record<string, VanPhoto[]> = {
   'mercedes-benz-e-class-saloon': [front34('/vehicles/mercedes-benz-e-class-saloon/front34.png', 1000, 379)],
 };
 
+/**
+ * Full turns shown one sharp view at a time (FlipVan360) instead of cross-fading neighbours, turning the way the
+ * designer's preview of the ALPHARD 40 photos (preview_360.html) does.
+ */
+export const flipbookTurns = new Set(['toyota-alphard-40', 'toyota-alphard-30']);
+
+/** Stills for lists and charts where a turn's own 45° view would bring its framing's empty margins along. */
+const stills: Record<string, string> = { 'toyota-alphard-40': '/vehicles/toyota-alphard-40/360/thumb.webp' };
+
 /** One still photo of the vehicle (front three-quarter), for lists and charts. */
 export function vehicleThumb(slug: string | null | undefined): string | null {
-  const photos = slug ? vanPhotos[slug] : undefined;
-  return photos ? (photos.find((p) => p.yaw === 45) ?? photos[0]).src : null;
+  if (!slug) return null;
+  const photos = vanPhotos[slug];
+  return stills[slug] ?? (photos ? (photos.find((p) => p.yaw === 45) ?? photos[0]).src : null);
 }

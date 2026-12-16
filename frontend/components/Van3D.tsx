@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { fallbackFleet, shapeFor, vanPhotos } from '@/lib/fleet';
+import { fallbackFleet, flipbookTurns, shapeFor, vanPhotos } from '@/lib/fleet';
+import FlipVan360 from './FlipVan360';
 import PhotoVan360 from './PhotoVan360';
 import './van3d.css';
 
@@ -97,16 +98,21 @@ type Van3DProps = {
 
 /**
  * Uses the real-photo 360° viewer when the vehicle has photos, else the CSS model.
+ * A full turn listed in flipbookTurns is shown one sharp view at a time (FlipVan360); other photo sets cross-fade.
  * A vehicle with a single photo is shown still: there are no other angles to turn to.
  */
 export default function Van3D(props: Van3DProps) {
   const photos = vanPhotos[props.slug ?? ''];
   if (photos) {
     const still = photos.length < 2;
+    const alt = props.name ?? fallbackFleet.find((v) => v.slug === props.slug)?.name ?? 'รถตู้ VIP';
+    if (!still && flipbookTurns.has(props.slug ?? '')) {
+      return <FlipVan360 photos={photos} alt={alt} height={props.height} interactive={props.interactive} hint={props.hint} initialYaw={45} />;
+    }
     return (
       <PhotoVan360
         photos={photos}
-        alt={props.name ?? fallbackFleet.find((v) => v.slug === props.slug)?.name ?? 'รถตู้ VIP'}
+        alt={alt}
         height={props.height}
         autoRotate={still ? false : props.autoRotate}
         interactive={still ? false : props.interactive}
