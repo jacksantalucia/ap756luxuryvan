@@ -3,10 +3,10 @@ import { ContactPanel } from '@/components/ContactLinks';
 import HeroShowcase from '@/components/HeroShowcase';
 import HomeMotion from '@/components/home/HomeMotion';
 import ThaiJourney from '@/components/home/ThaiJourney';
-import Bento from '@/components/home-next/Bento';
 import HeroLights from '@/components/home-next/HeroLights';
 import HnMotion from '@/components/home-next/HnMotion';
 import RouteMap3D from '@/components/home-next/RouteMap3D';
+import Services from '@/components/home-next/Services';
 import TripBar from '@/components/home-next/TripBar';
 import { IconCard, IconNext, IconQr } from '@/components/Icons';
 import TripStrip from '@/components/TripStrip';
@@ -97,14 +97,8 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* SERVICES + WHY as one bento grid */}
-      <section id="services" className="section container">
-        <div className="sec-head">
-          <span className="eyebrow"><i /> บริการและมาตรฐาน</span>
-          <h2>ทุกการเดินทาง ระดับ VIP</h2>
-        </div>
-        <Bento fromPrice={fromPrice} />
-      </section>
+      {/* SERVICES: three service cards, then the standards panel */}
+      <Services fromPrice={fromPrice} />
 
       {/* ROUTE MAP */}
       {destinations.length > 0 && (
