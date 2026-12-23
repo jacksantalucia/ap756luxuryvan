@@ -1,0 +1,82 @@
+/* Thai Journey as a night drive in the hero's black and red (components/home/ThaiNight.tsx).
+   Heights from the bottom of the screen: --route (cities), --wheel (where the tyres stand), --road (far edge of the road). */
+.tn { position: relative; margin-top: 40px; }
+.tn-stage { --route: 1.4vh; --wheel: max(9.6vh, 84px); --road: max(14.5vh, 120px); position: sticky; top: 0; height: 100vh; overflow: hidden; background: var(--bg); contain: paint; }
+.tn-stage :is(.tn-scene, .tn-layer, .tn-roll, .tn-trails) { will-change: transform, opacity; }
+
+/* ---------- scenery ---------- */
+.tn-scene { position: absolute; inset: 0 0 calc(var(--road) - 1px); overflow: hidden; }
+.tn-art { position: absolute; left: 0; right: 0; bottom: 0; height: 64vh; }
+.tn-layer { position: absolute; }
+.tn-layer svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Whole layers breathe; nothing inside them is ever repainted. */
+.tn-shim { animation: tn-shim 5s ease-in-out infinite alternate; }
+.tn-tw { animation: tn-tw 3.4s ease-in-out infinite alternate; }
+.tn-tw2 { animation: tn-tw 4.6s -2s ease-in-out infinite alternate-reverse; }
+.tn-mist { animation: tn-mist 14s ease-in-out infinite alternate; }
+@keyframes tn-shim { from { opacity: 1; transform: translateX(-7px); } to { opacity: .55; transform: translateX(7px); } }
+@keyframes tn-tw { from { opacity: 1; } to { opacity: .2; } }
+@keyframes tn-mist { from { transform: translateX(30px); opacity: .7; } to { transform: translateX(-50px); opacity: 1; } }
+.tn-stage.idle * { animation-play-state: paused !important; }
+.tn-vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(10, 10, 13, .78), rgba(10, 10, 13, .3) 30%, transparent 50%), linear-gradient(var(--bg), transparent 26%); }
+
+/* ---------- road: black and wet, with the hero's light trails ---------- */
+.tn-road { position: absolute; left: 0; right: 0; bottom: 0; height: var(--road); overflow: hidden; background: radial-gradient(70% 90% at 60% 0, rgba(224, 36, 56, .3), transparent 75%), linear-gradient(#1b1216, #0f0d10 42%, var(--bg)); }
+.tn-road::before { content: ''; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 90, 104, .55) 30%, rgba(255, 90, 104, .55) 75%, transparent); }
+.tn-roll { position: absolute; left: 0; }
+.tn-trails { position: absolute; inset: 0; mix-blend-mode: screen; }
+.tn-trail { height: 14px; }
+.tn-trail i { position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 2px; background: var(--ray) 0 0 / var(--tile) 100% repeat-x; }
+.tn-trail i:first-child { top: 2px; height: 10px; filter: blur(4px); opacity: .7; }
+.tn-trail.red { --tile: 1700px; top: 5%; width: calc(100% + 1700px); --ray: linear-gradient(90deg, transparent 3%, rgba(224, 36, 56, .75) 24%, #ff5a68 27%, transparent 27.4% 48%, rgba(224, 36, 56, .6) 78%, #ff5a68 80%, transparent 80.4%); }
+.tn-trail.red.b { --tile: 1300px; top: 19%; width: calc(100% + 1300px); --ray: linear-gradient(90deg, transparent 20%, rgba(224, 36, 56, .5) 60%, #ff6a5c 63%, transparent 63.4%); }
+.tn-trail.warm { --tile: 1900px; top: auto; bottom: calc(var(--wheel) + 4px); width: calc(100% + 1900px); --ray: linear-gradient(90deg, transparent 8%, #fff0da 8.3%, rgba(255, 220, 174, .5) 12%, transparent 34% 58%, #fff0da 58.3%, rgba(255, 220, 174, .4) 61%, transparent 78%); opacity: .55; }
+.tn-dash { bottom: calc(var(--wheel) - 7px); height: 2px; width: calc(100% + 340px); background: repeating-linear-gradient(90deg, transparent 0 40px, rgba(255, 255, 255, .22) 60px 150px, transparent 170px 340px); }
+
+/* ---------- under the van (components/home/journeyVan.css has the van) ---------- */
+.tn-stage { --v: min(70vw, 560px, 62vh); --ground: var(--wheel); }
+.tn-halo { position: absolute; inset: -34% -22% -8%; background: radial-gradient(closest-side, rgba(224, 36, 56, .34), rgba(224, 36, 56, .12) 55%, transparent); }
+.tn-mirror { position: absolute; left: 0; top: 97.4%; width: 100%; height: 100%; transform: scaleY(-1); opacity: .16; filter: blur(1.5px); -webkit-mask: linear-gradient(transparent 62%, #000); mask: linear-gradient(transparent 62%, #000); }
+
+/* ---------- words: the same voice as the other section heads ---------- */
+.tn-in { position: relative; height: 100%; pointer-events: none; }
+.tn-text { position: absolute; top: 17vh; left: var(--gutter); right: var(--gutter); max-width: 470px; }
+.tn-text > * { opacity: 0; transform: translate3d(0, 18px, 0); transition: opacity .35s ease-in, transform .4s ease-in; }
+.tn-text.past > * { transform: translate3d(0, -14px, 0); }
+.tn-text.on > * { opacity: 1; transform: none; transition: opacity .7s ease-out, transform .9s cubic-bezier(.16, 1, .3, 1); }
+.tn-text.on > :nth-child(2) { transition-delay: .06s; } .tn-text.on > :nth-child(3) { transition-delay: .12s; } .tn-text.on > :nth-child(4) { transition-delay: .18s; }
+.tn-text h2 { margin: 8px 0 10px; padding-bottom: 2px; font-size: clamp(26px, 4vw, 44px); font-weight: 600; line-height: 1.28; text-wrap: balance; background: linear-gradient(180deg, #fff 30%, #c9c9d3); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tn-text p { max-width: 410px; color: var(--text-2); }
+.tn-text ul { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.tn-text li { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px 7px 11px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(21, 21, 26, .82); font-size: 13px; }
+.tn-text li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px rgba(224, 36, 56, .9); }
+
+/* ---------- route ---------- */
+.tn-route { position: absolute; left: 50%; bottom: var(--route); width: min(76vw, 620px); height: 48px; translate: -50% 0; }
+.tn-line { position: relative; height: 2px; background: rgba(255, 255, 255, .16); }
+.tn-line i { position: absolute; inset: 0; background: linear-gradient(90deg, var(--red-dk), var(--red-soft)); transform: scaleX(0); transform-origin: 0 50%; }
+.tn-line b { position: absolute; left: -6px; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(224, 36, 56, .5), 0 0 18px 4px rgba(224, 36, 56, .5); }
+.tn-route span { position: absolute; top: 11px; translate: -50% 0; display: flex; flex-direction: column; align-items: center; color: var(--muted); font-size: 12px; line-height: 1.4; white-space: nowrap; transition: color .5s; }
+.tn-route span.on { color: #fff; }
+.tn-route em { font-style: normal; font-weight: 500; }
+.tn-route small { font-size: 11px; color: var(--muted); }
+
+@media (min-width: 900px) { .tn-text { top: 19vh; } }
+/* Below 960px the site's tab bar and call button float over the bottom of the screen: everything stands above them. */
+@media (max-width: 959px) {
+  .tn-stage { --route: calc(var(--tab-h) + 22px); --wheel: calc(var(--tab-h) + 98px); --road: calc(var(--tab-h) + 136px); }
+  .tn-art { height: 56vh; }
+  .tn-route { left: 40px; width: calc(100% - 150px); translate: none; }
+}
+@media (max-width: 600px) {
+  .tn-stage { --route: calc(var(--tab-h) + 24px); --wheel: calc(var(--tab-h) + 88px); --road: calc(var(--tab-h) + 116px); --v: min(80vw, 560px, 62vh); }
+  .tn-art { height: 47vh; }
+  .tn-text { top: 84px; }
+  .tn-vig { background: linear-gradient(var(--bg), rgba(13, 13, 16, .5) 26%, transparent 40%); }
+  .tn-route { height: 34px; }
+  .tn-route small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tn-stage * { animation: none !important; }
+  .tn-text > * { transition-duration: .2s !important; transform: none !important; }
+}

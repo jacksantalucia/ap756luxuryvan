@@ -2,10 +2,9 @@ import Link from 'next/link';
 import { ContactPanel } from '@/components/ContactLinks';
 import HeroShowcase from '@/components/HeroShowcase';
 import HomeMotion from '@/components/home/HomeMotion';
-import ThaiJourney from '@/components/home/ThaiJourney';
+import ThaiClassic from '@/components/home/ThaiClassic';
 import HeroLights from '@/components/home-next/HeroLights';
 import HnMotion from '@/components/home-next/HnMotion';
-import RouteMap3D from '@/components/home-next/RouteMap3D';
 import Services from '@/components/home-next/Services';
 import TripBar from '@/components/home-next/TripBar';
 import { IconCard, IconNext, IconQr } from '@/components/Icons';
@@ -93,25 +92,14 @@ export default async function Home() {
               <HeroShowcase fleet={fleet} />
             </div>
           </div>
-          <TripBar destinations={destinations} vehicleNames={vehicleNames} />
+          <TripBar id="routes" destinations={destinations} vehicleNames={vehicleNames} />
         </div>
       </section>
 
       {/* SERVICES: three service cards, then the standards panel */}
       <Services fromPrice={fromPrice} />
 
-      {/* ROUTE MAP */}
-      {destinations.length > 0 && (
-        <section id="routes" className="section container">
-          <div className="sec-head">
-            <span className="eyebrow"><i /> ไปได้ทั่วไทย</span>
-            <h2>เลือกปลายทาง รู้ราคาทันที</h2>
-          </div>
-          <RouteMap3D destinations={destinations} vehicleNames={vehicleNames} />
-        </section>
-      )}
-
-      <ThaiJourney stops={content.thai_journey.scenes} />
+      <ThaiClassic stops={content.thai_journey.scenes} />
 
       {/* FLEET */}
       <section id="fleet" className="section container hn-fleet">

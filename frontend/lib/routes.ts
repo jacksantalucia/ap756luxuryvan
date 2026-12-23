@@ -1,5 +1,5 @@
-// Popular routes for the homepage trip bar and route map: airports to the provinces of the
-// CMS "thai_journey" scenes (lib/journey.ts). A scene shows on the map only if its key has a pin here.
+// Popular routes for the homepage trip bar (and the lab's route map): airports to the provinces of the
+// CMS "thai_journey" scenes (lib/journey.ts). A scene is offered there only if its key has a pin here.
 import { DEFAULT_STOPS } from './journey';
 import type { LatLng } from './types';
 
@@ -20,6 +20,7 @@ export const AIRPORTS: Airport[] = [
 export const DESTINATION_PINS: Record<string, LatLng> = {
   bangkok: { lat: 13.7466, lng: 100.5393 },
   pattaya: { lat: 12.9276, lng: 100.8771 },
+  khaoyai: { lat: 14.5078, lng: 101.379 }, // the park's northern checkpoint (Pak Chong side)
   huahin: { lat: 12.5684, lng: 99.9577 },
   chiangmai: { lat: 18.7883, lng: 98.9853 },
 };

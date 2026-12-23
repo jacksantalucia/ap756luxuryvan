@@ -1,0 +1,21 @@
+/* The van of the Thai Journey bands (components/home/JourneyVan.tsx). A band sets --v (its width) and --ground (where the tyres stand). */
+.jv { position: absolute; left: 0; bottom: calc(var(--ground) - var(--v) * .0051); width: var(--v); aspect-ratio: 2.546; }
+.jv, .jv-body, .jv-rim { will-change: transform, opacity; }
+.jv-body { position: absolute; inset: 0; transform-origin: 50% 88%; }
+.jv-body img { display: block; width: 100%; height: 100%; }
+.jv-shadow { position: absolute; left: -1%; right: -1%; bottom: -4%; height: 10%; background: radial-gradient(closest-side, rgba(0, 0, 0, .95), rgba(0, 0, 0, .6) 55%, transparent); }
+.jv-brake { position: absolute; left: -7%; top: 20%; width: 26%; height: 40%; background: radial-gradient(closest-side, rgba(255, 44, 54, .85), rgba(224, 36, 56, .24) 45%, transparent); mix-blend-mode: screen; }
+.jv-lamp { position: absolute; left: 84%; top: 37%; width: 22%; height: 26%; background: radial-gradient(closest-side, rgba(255, 240, 214, .8), rgba(255, 214, 160, .2) 40%, transparent); mix-blend-mode: screen; }
+/* Blur outside, shape inside: the other way round the cut edge stays sharp. */
+.jv-beam { position: absolute; left: 95.5%; bottom: -5%; width: 90%; height: 62%; filter: blur(12px); }
+.jv-beam::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255, 236, 205, .5), rgba(255, 226, 190, .16) 48%, transparent 96%); clip-path: polygon(0 14%, 100% 50%, 100% 97%, 60% 94%, 0 32%); }
+.jv-wheel { position: absolute; top: 80.115%; width: 14.597%; aspect-ratio: 1; translate: -50% -50%; }
+.jv-wheel i { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+.jv-wheel .jv-tyre { background-image: url(/journey/tyre.webp); }
+.jv-wheel :is(.jv-rim, .jv-spin) { inset: 9.97%; }
+.jv-wheel .jv-rim { background-image: url(/journey/rim.webp); }
+.jv-wheel .jv-spin { background-image: url(/journey/rim-spin.webp); opacity: 0; }
+/* Driving to the left */
+.jv.left .jv-brake { left: auto; right: -7%; }
+.jv.left .jv-lamp { left: auto; right: 84%; }
+.jv.left .jv-beam { left: auto; right: 95.5%; transform: scaleX(-1); }

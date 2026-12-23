@@ -7,8 +7,8 @@ import { baht } from '@/lib/pricing';
 import { AIRPORTS, bookingHref, driveTime, type Destination } from '@/lib/routes';
 import { setRoute, useRoute, useRouteQuote } from './routeState';
 
-/** Glass "where to?" bar in the hero: airport + destination → live starting price. */
-export default function TripBar({ destinations, vehicleNames }: { destinations: Destination[]; vehicleNames: Record<string, string> }) {
+/** Glass "where to?" bar in the hero: airport + destination → live starting price. `id` is where the menu's routes link lands. */
+export default function TripBar({ id, destinations, vehicleNames }: { id?: string; destinations: Destination[]; vehicleNames: Record<string, string> }) {
   const { airport, dest } = useRoute();
   const current = destinations.find((d) => d.key === dest) ?? null;
   const { quote, loading } = useRouteQuote(airport, current);
@@ -20,7 +20,7 @@ export default function TripBar({ destinations, vehicleNames }: { destinations: 
 
   if (!destinations.length) return null;
   return (
-    <div className="hn-trip glass">
+    <div id={id} className="hn-trip glass">
       <div className="hn-trip-seg">
         <span className="hn-trip-lbl"><IconPlane size={14} /> รับที่สนามบิน</span>
         <div className="hn-pills" role="radiogroup" aria-label="สนามบินต้นทาง">

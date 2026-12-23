@@ -39,10 +39,10 @@ class ThaiJourneyTest extends TestCase
         return $this->as()->getJson('/api/admin/cms/settings')->assertOk()->json('thai_journey.scenes');
     }
 
-    public function test_all_four_provinces_show_by_default(): void
+    public function test_all_provinces_show_by_default(): void
     {
         $this->getJson('/api/site')->assertOk()
-            ->assertJsonPath('thai_journey.scenes.*.key', ['bangkok', 'pattaya', 'huahin', 'chiangmai']);
+            ->assertJsonPath('thai_journey.scenes.*.key', ['bangkok', 'pattaya', 'khaoyai', 'huahin', 'chiangmai']);
     }
 
     public function test_cms_hides_reorders_and_edits_scenes(): void
@@ -50,13 +50,13 @@ class ThaiJourneyTest extends TestCase
         $s = collect($this->scenes())->keyBy('key');
         $s['pattaya'] = ['enabled' => false] + $s['pattaya'];
         $s['chiangmai'] = ['title' => 'ขึ้นดอยสุเทพ'] + $s['chiangmai'];
-        $order = [$s['chiangmai'], $s['bangkok'], $s['pattaya'], $s['huahin']];
+        $order = [$s['chiangmai'], $s['bangkok'], $s['pattaya'], $s['huahin'], $s['khaoyai']];
 
         $this->as()->putJson('/api/admin/cms/settings', ['thai_journey' => ['enabled' => true, 'scenes' => $order]])->assertOk()
             ->assertJsonPath('thai_journey.scenes.0.key', 'chiangmai');
 
         $this->getJson('/api/site')->assertOk()
-            ->assertJsonPath('thai_journey.scenes.*.key', ['chiangmai', 'bangkok', 'huahin'])
+            ->assertJsonPath('thai_journey.scenes.*.key', ['chiangmai', 'bangkok', 'huahin', 'khaoyai'])
             ->assertJsonPath('thai_journey.scenes.0.title', 'ขึ้นดอยสุเทพ')
             ->assertJsonMissingPath('thai_journey.scenes.0.enabled');
     }
@@ -79,11 +79,29 @@ class ThaiJourneyTest extends TestCase
         $this->as()->putJson('/api/admin/cms/settings', ['thai_journey' => ['enabled' => true, 'scenes' => $dup]])->assertStatus(422);
     }
 
-    public function test_a_scene_missing_from_saved_settings_comes_back_at_the_end(): void
+    public function test_a_scene_added_later_goes_in_its_place_and_keeps_saved_edits(): void
+    {
+        $saved = [
+            ['key' => 'bangkok', 'enabled' => true, 'title' => 'แก้แล้ว'],
+            ['key' => 'pattaya', 'enabled' => true],
+            ['key' => 'huahin', 'enabled' => true],
+            ['key' => 'chiangmai', 'enabled' => true],
+        ];
+        Setting::put('thai_journey', ['enabled' => true, 'scenes' => $saved]);
+        $this->getJson('/api/site')->assertOk()
+            ->assertJsonPath('thai_journey.scenes.*.key', ['bangkok', 'pattaya', 'khaoyai', 'huahin', 'chiangmai'])
+            ->assertJsonPath('thai_journey.scenes.0.title', 'แก้แล้ว');
+
+        // Reordered by hand: it still follows Pattaya.
+        Setting::put('thai_journey', ['enabled' => true, 'scenes' => [$saved[3], $saved[1], $saved[0], $saved[2]]]);
+        $this->getJson('/api/site')->assertJsonPath('thai_journey.scenes.*.key', ['chiangmai', 'pattaya', 'khaoyai', 'bangkok', 'huahin']);
+    }
+
+    public function test_scenes_missing_from_saved_settings_come_back_in_their_places(): void
     {
         Setting::put('thai_journey', ['enabled' => true, 'scenes' => [['key' => 'huahin', 'enabled' => false]]]);
         $keys = array_column($this->scenes(), 'key');
-        $this->assertSame(['huahin', 'bangkok', 'pattaya', 'chiangmai'], $keys);
-        $this->getJson('/api/site')->assertJsonPath('thai_journey.scenes.*.key', ['bangkok', 'pattaya', 'chiangmai']);
+        $this->assertSame(['bangkok', 'pattaya', 'khaoyai', 'huahin', 'chiangmai'], $keys);
+        $this->getJson('/api/site')->assertJsonPath('thai_journey.scenes.*.key', ['bangkok', 'pattaya', 'khaoyai', 'chiangmai']);
     }
 }

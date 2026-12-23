@@ -110,6 +110,12 @@ class Setting extends Model
                     'perks' => ['ประกันภัยชั้น 1', 'ติดตาม GPS ตลอดทาง', 'ชำนาญเส้นทาง'],
                 ],
                 [
+                    'key' => 'khaoyai', 'enabled' => true, 'city' => 'เขาใหญ่', 'km' => '~180 กม.',
+                    'eyebrow' => 'ขุนเขาและผืนป่า', 'title' => 'สูดอากาศดีที่เขาใหญ่',
+                    'desc' => 'เหมารถรายวันเที่ยวเขาใหญ่ ผืนป่ามรดกโลก ปล่อยเรื่องทางขึ้นเขาให้คนขับ แล้วนั่งชมวิวได้เต็มที่',
+                    'perks' => ['เหมารายวัน', 'ทริปส่วนตัว', 'ราคารวมคนขับและน้ำมัน'],
+                ],
+                [
                     'key' => 'huahin', 'enabled' => true, 'city' => 'หัวหิน', 'km' => '~200 กม.',
                     'eyebrow' => 'ทริปครอบครัว', 'title' => 'วันพักผ่อนริมทะเลหัวหิน',
                     'desc' => 'เหมารถรายวัน แวะเที่ยวได้ตามใจ ทั้งครอบครัวพร้อมกระเป๋าเต็มคันก็ยังนั่งสบาย',
@@ -143,7 +149,7 @@ class Setting extends Model
         });
     }
 
-    /** Saved order first, each scene filled from its defaults; scenes added later in code are appended (shown). */
+    /** Saved order first, each scene filled from its defaults; a scene added later in code goes in (shown) after the one it follows in the defaults. */
     private static function normaliseJourney(array $v): array
     {
         $defaults = collect(self::DEFAULTS['thai_journey']['scenes'])->keyBy('key');
@@ -152,10 +158,13 @@ class Setting extends Model
             ->unique('key')
             ->map(fn ($s) => array_replace($defaults[$s['key']], $s))
             ->values();
+        $before = null;
         foreach ($defaults as $k => $d) {
             if (! $scenes->contains('key', $k)) {
-                $scenes->push($d);
+                $at = $before === null ? 0 : $scenes->search(fn ($s) => $s['key'] === $before) + 1;
+                $scenes->splice($at, 0, [$d]);
             }
+            $before = $k;
         }
 
         return ['enabled' => (bool) ($v['enabled'] ?? true), 'scenes' => $scenes->all()];

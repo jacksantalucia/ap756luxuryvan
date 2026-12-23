@@ -1,0 +1,106 @@
+/* Thai Journey as one continuous drive (components/home/ThaiDrive.tsx).
+   Heights from the bottom of the screen: --route (cities), --wheel (where the tyres stand), --road (far edge of the road). */
+.td { position: relative; }
+.td-stage { --route: 1.4vh; --wheel: max(11.5vh, 92px); --road: max(17vh, 134px); position: sticky; top: 0; height: 100vh; overflow: hidden; background: #0d0d10; contain: paint; }
+.td-sky { position: absolute; inset: 0 0 var(--road); }
+.td-stage :is(.td-sky, .td-scene, .td-scene-in, .td-layer, .td-hill, .td-roll, .td-van, .td-body, .td-stone, .td-rim, .td-shine, .td-tint) { will-change: transform, opacity; }
+
+/* ---------- scenery ---------- */
+.td-art { position: absolute; left: 0; right: 0; bottom: var(--road); height: 62vh; }
+/* A window 2.4 screens wide with soft ends; the hills travel over its edges. Its content is moved back, so only the edge wipes. */
+.td-scene {
+  --soft: calc(var(--W, 100vw) * .34);
+  position: absolute; bottom: 0; height: 100vh; left: calc(var(--W, 100vw) * -.7 - var(--soft) / 2); width: calc(var(--W, 100vw) * 2.4 + var(--soft));
+  -webkit-mask: linear-gradient(90deg, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent); mask: linear-gradient(90deg, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent);
+}
+.td-scene-in { position: absolute; inset: 0; left: calc(var(--W, 100vw) * .7 + var(--soft) / 2); }
+.td-layer { position: absolute; bottom: calc(var(--u, 1) * -20px); height: calc(var(--u, 1) * 520px); }
+.td-layer svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.td-scene.off *, .td-stage.idle * { animation-play-state: paused !important; }
+.td-hill { position: absolute; left: 0; bottom: -1px; width: 150vw; height: 100%; }
+.td-hill.front { width: 170vw; }
+
+/* ---------- road ---------- */
+.td-road { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--road) + 1px); overflow: hidden; background: linear-gradient(#26252b, #131317 46%, #0c0c0f); }
+.td-tint { position: absolute; inset: 0 0 40%; mask: linear-gradient(rgba(0, 0, 0, .34), transparent); -webkit-mask: linear-gradient(rgba(0, 0, 0, .34), transparent); }
+.td-roll { position: absolute; left: 0; width: calc(100% + 960px); }
+.td-edge { top: 9%; height: 2px; background: rgba(255, 255, 255, .28); }
+.td-dash { bottom: calc(var(--wheel) - 17px); height: max(4px, .5vh); width: calc(100% + 340px); background: repeating-linear-gradient(90deg, transparent 0 20px, rgba(255, 255, 255, .34) 40px 144px, transparent 164px 340px); }
+.td-verge { position: absolute; left: 0; right: 0; bottom: calc(var(--road) - 3px); height: 40px; overflow: hidden; }
+.td-verge > div { position: absolute; inset: 0; }
+.td-grass { height: 40px; -webkit-mask-size: 960px 40px; mask-size: 960px 40px; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; }
+
+/* Thai kilometre stones: a white post with a rounded head */
+.td-stone {
+  position: absolute; left: -38px; bottom: calc(var(--road) - 12px); width: 76px; height: 88px; padding-top: 22px; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  border-radius: 38px 38px 3px 3px; color: #1b1a1d; line-height: 1.25; text-align: center; white-space: nowrap;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, .22)), linear-gradient(#efebe3, #cdc7bc); box-shadow: 0 9px 12px -5px rgba(0, 0, 0, .65);
+}
+.td-stone b { font-size: 13px; font-weight: 600; }
+.td-stone small { font-size: 11px; color: #a3172a; font-weight: 500; }
+
+/* ---------- van ---------- */
+.td-van { position: absolute; left: 0; bottom: var(--wheel); --v: min(66vw, 560px, 64vh); width: var(--v); aspect-ratio: 2.546; margin-bottom: calc(var(--v) * -.0051); }
+.td-body { position: absolute; inset: 0; transform-origin: 50% 88%; }
+.td-body img { display: block; width: 100%; height: 100%; filter: brightness(var(--lum, 1)); }
+/* Light of the place on the paint, and reflections that run along it; both cut to the shape of the body */
+.td-paint { position: absolute; inset: 0; overflow: hidden; opacity: .34; mix-blend-mode: screen; -webkit-mask: url(/journey/body.webp) 0 0 / 100% 100%; mask: url(/journey/body.webp) 0 0 / 100% 100%; }
+.td-paint > span { position: absolute; inset: 0; }
+.td-paint > [data-mood] { opacity: 0; filter: brightness(.36); }
+.td-paint > .td-shine { width: 420%; background: repeating-linear-gradient(103deg, transparent 0 8%, rgba(255, 255, 255, .2) 11%, rgba(255, 255, 255, .05) 13%, transparent 17% 24%, rgba(255, 255, 255, .12) 26%, transparent 29% 38.095%); }
+.td-brake { position: absolute; left: -4%; top: 25%; width: 20%; height: 30%; background: radial-gradient(closest-side, rgba(255, 44, 44, .85), rgba(255, 30, 40, .22) 45%, transparent); mix-blend-mode: screen; opacity: .3; }
+/* Blur outside, shape inside: the other way round the cut edge stays sharp. */
+.td-beam { position: absolute; left: 96.5%; bottom: -4%; width: 84%; height: 60%; filter: blur(11px); }
+.td-beam::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255, 240, 205, .46), rgba(255, 240, 205, .16) 45%, transparent 95%); clip-path: polygon(0 14%, 100% 52%, 100% 96%, 60% 92%, 0 32%); }
+.td-shadow { position: absolute; left: -2%; right: -2%; bottom: -5%; height: 13%; background: radial-gradient(closest-side, rgba(0, 0, 0, .92), rgba(0, 0, 0, .55) 55%, transparent); }
+.td-wheel { position: absolute; top: 80.115%; width: 14.597%; aspect-ratio: 1; translate: -50% -50%; }
+.td-wheel i { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+.td-wheel .td-tyre { background-image: url(/journey/tyre.webp); }
+.td-wheel :is(.td-rim, .td-spin) { inset: 9.97%; }
+.td-wheel .td-rim { background-image: url(/journey/rim.webp); }
+.td-wheel .td-spin { background-image: url(/journey/rim-spin.webp); opacity: 0; }
+.td-wheel .td-gloss { border-radius: 50%; background: linear-gradient(170deg, rgba(255, 255, 255, .1), transparent 40%, rgba(0, 0, 0, .5)); }
+
+/* ---------- words ---------- */
+.td-vig { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(13, 13, 16, .8), rgba(13, 13, 16, .3) 40%, transparent 62%), linear-gradient(rgba(13, 13, 16, .4), transparent 28%); }
+.td-in { position: relative; height: 100%; pointer-events: none; }
+.td-text { position: absolute; top: 18vh; left: var(--gutter); right: var(--gutter); max-width: 470px; }
+.td-text > * { opacity: 0; transform: translate3d(46px, 0, 0); transition: opacity .45s ease-in, transform .5s cubic-bezier(.5, 0, .8, .4); }
+.td-text.past > * { transform: translate3d(-46px, 0, 0); }
+.td-text.on > * { opacity: 1; transform: none; transition: opacity .8s ease-out, transform 1s cubic-bezier(.16, 1, .3, 1); }
+.td-text.on > :nth-child(2) { transition-delay: .07s; } .td-text.on > :nth-child(3) { transition-delay: .14s; } .td-text.on > :nth-child(4) { transition-delay: .21s; }
+.td-text h2 { margin: 10px 0 8px; font-size: clamp(26px, 4vw, 44px); font-weight: 600; line-height: 1.24; text-wrap: balance; text-shadow: 0 4px 24px rgba(0, 0, 0, .5); }
+.td-text p { max-width: 410px; color: var(--text-2); text-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
+
+/* ---------- route ---------- */
+.td-route { position: absolute; left: 50%; bottom: var(--route); width: min(76vw, 620px); height: 48px; translate: -50% 0; }
+.td-line { position: relative; height: 2px; background: rgba(255, 255, 255, .18); }
+.td-line i { position: absolute; inset: 0; background: linear-gradient(90deg, var(--red-dk), var(--red-soft)); transform: scaleX(0); transform-origin: 0 50%; }
+.td-line b { position: absolute; left: -6px; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(224, 36, 56, .5); }
+.td-route span { position: absolute; top: 11px; translate: -50% 0; display: flex; flex-direction: column; align-items: center; color: var(--muted); font-size: 12px; line-height: 1.4; white-space: nowrap; transition: color .5s; }
+.td-route span.on { color: #fff; }
+.td-route em { font-style: normal; font-weight: 500; }
+.td-route small { font-size: 11px; color: var(--muted); }
+
+@media (min-width: 900px) { .td-text { top: 19vh; } }
+/* Below 960px the site's tab bar and call button float over the bottom of the screen: everything stands above them. */
+@media (max-width: 959px) {
+  .td-stage { --route: calc(var(--tab-h) + 22px); --wheel: calc(var(--tab-h) + 104px); --road: calc(var(--tab-h) + 146px); }
+  .td-art { height: 54vh; }
+  .td-route { left: 40px; width: calc(100% - 150px); translate: none; }
+}
+@media (max-width: 600px) {
+  .td-stage { --route: calc(var(--tab-h) + 24px); --wheel: calc(var(--tab-h) + 90px); --road: calc(var(--tab-h) + 122px); }
+  .td-art { height: 50vh; }
+  .td-hill { width: 230vw; } .td-hill.front { width: 260vw; }
+  .td-text { top: 84px; }
+  .td-vig { background: linear-gradient(rgba(13, 13, 16, .82), rgba(13, 13, 16, .5) 30%, transparent 52%); }
+  .td-route { height: 34px; }
+  .td-route small { display: none; }
+  .td-stone { left: -30px; width: 60px; height: 72px; padding-top: 17px; }
+  .td-stone b { font-size: 12px; } .td-stone small { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .td-stage *, .td-stage *::before { animation: none !important; }
+  .td-text > * { transition-duration: .2s !important; transform: none !important; }
+}

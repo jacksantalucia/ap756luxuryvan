@@ -36,6 +36,7 @@
 .hn-showcase .showcase-info { border: 1px solid rgba(255, 255, 255, .08); }
 
 /* ---------- trip bar ---------- */
+.hn-trip[id] { scroll-margin-top: 38vh; } /* the menu brings it to the middle of the screen */
 .hn-trip {
   position: relative; z-index: 2; display: grid; gap: 14px; padding: 14px; border-radius: 22px;
   border: 1px solid rgba(255, 255, 255, .08);
@@ -172,13 +173,19 @@
 @media (min-width: 960px) {
   .hn-hero { padding: 46px 0 34px; min-height: calc(100vh - 64px); display: flex; align-items: center; }
   .hn-hero > .container { width: 100%; }
-  .hn-trip { grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 22px; padding: 16px 18px; }
-  .hn-trip-out { border-top: 0; padding-top: 0; padding-left: 22px; border-left: 1px solid rgba(255, 255, 255, .08); align-self: stretch; }
-  .hn-trip-price { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 0; }
+  .hn-trip { grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 14px 22px; padding: 16px 18px; }
+  .hn-trip-out { grid-column: 1 / -1; justify-content: flex-start; gap: 26px; } /* clear of the round contact button */
   .hn-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hn-t-clean, .hn-t-shield { grid-column: span 2; }
   .hn-map { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: center; gap: 22px; }
   .hn-map-stage { height: 540px; }
+}
+/* Airports, all five provinces and the price in one row. */
+@media (min-width: 1200px) {
+  .hn-trip { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; }
+  .hn-trip .hn-pills { gap: 6px; } .hn-trip .hn-pill { padding: 0 11px; }
+  .hn-trip-out { grid-column: auto; justify-content: space-between; gap: 12px; border-top: 0; padding-top: 0; padding-left: 16px; border-left: 1px solid rgba(255, 255, 255, .08); align-self: stretch; }
+  .hn-trip-price { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hn-home *, .hn-home *::before, .hn-home *::after { animation: none !important; }
