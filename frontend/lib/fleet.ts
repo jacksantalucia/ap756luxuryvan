@@ -111,6 +111,14 @@ export const alphard40View = (n: number) => `/vehicles/toyota-alphard-40/360/v${
 const ALPHARD_30_VIEW = { w: 863, h: 369 };
 const alphard30View = (n: number) => `/vehicles/toyota-alphard-30/360/v${String(n).padStart(2, '0')}.webp`;
 
+/**
+ * Sprinter full turn: 32 studio photos (v00 = front, v08 = left side, v16 = rear), cut the same way as the ALPHARD sets.
+ * The paint's own reflections are brightened a little so the black body looks glossier than in the source photos.
+ * Drawn as tall as PHOTO_BOX allows, which also keeps the 45° view (cards) as large as the single photo used before.
+ */
+const SPRINTER_VIEW = { w: 751, h: 409 };
+const sprinterView = (n: number) => `/vehicles/mercedes-benz-sprinter/360/v${String(n).padStart(2, '0')}.webp`;
+
 /** A full turn of 32 photos, one every 11.25° from the front, all drawn the same size. */
 const turn32 = (src: (i: number) => string, view: { w: number; h: number }): VanPhoto[] =>
   Array.from({ length: 32 }, (_, i) => ({ src: src(i), yaw: i * 11.25, ...view }));
@@ -118,8 +126,8 @@ const turn32 = (src: (i: number) => string, view: { w: number; h: number }): Van
 export const vanPhotos: Record<string, VanPhoto[]> = {
   'toyota-alphard-40': turn32((i) => alphard40View(i * 3), ALPHARD_40_VIEW),
   'toyota-alphard-30': turn32(alphard30View, ALPHARD_30_VIEW),
-  // One front three-quarter photo each; the other side is the same photo mirrored.
-  'mercedes-benz-sprinter': [front34('/vehicles/mercedes-benz-sprinter/front34.png', 1000, 552)],
+  'mercedes-benz-sprinter': turn32(sprinterView, SPRINTER_VIEW),
+  // One front three-quarter photo only, shown still.
   'mercedes-benz-e-class-saloon': [front34('/vehicles/mercedes-benz-e-class-saloon/front34.png', 1000, 379)],
 };
 
@@ -127,12 +135,13 @@ export const vanPhotos: Record<string, VanPhoto[]> = {
  * Full turns shown one sharp view at a time (FlipVan360) instead of cross-fading neighbours, turning the way the
  * designer's preview of the ALPHARD 40 photos (preview_360.html) does.
  */
-export const flipbookTurns = new Set(['toyota-alphard-40', 'toyota-alphard-30']);
+export const flipbookTurns = new Set(['toyota-alphard-40', 'toyota-alphard-30', 'mercedes-benz-sprinter']);
 
 /** Stills for lists and charts where a turn's own 45° view would bring its framing's empty margins along. */
 const stills: Record<string, string> = {
   'toyota-alphard-40': '/vehicles/toyota-alphard-40/360/thumb.webp',
   'toyota-alphard-30': '/vehicles/toyota-alphard-30/360/thumb.webp',
+  'mercedes-benz-sprinter': '/vehicles/mercedes-benz-sprinter/360/thumb.webp',
 };
 
 /** One still photo of the vehicle (front three-quarter), for lists and charts. */
