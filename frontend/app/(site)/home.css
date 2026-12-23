@@ -52,7 +52,8 @@
 @keyframes hn-border { from { background-position: 150% 0; } to { background-position: -150% 0; } }
 .hn-trip-seg { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .hn-trip-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .08em; color: var(--muted); }
-.hn-pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px; }
+/* Room for the glow, see .chips.scroll-x. 14px at the sides is the padding of the trip bar on phones. */
+.hn-pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: -10px -13px -22px; padding: 12px 14px 24px; }
 .hn-pills::-webkit-scrollbar { display: none; }
 .hn-pill {
   flex: none; display: inline-flex; align-items: baseline; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 12px;
@@ -62,7 +63,7 @@
 .hn-pill b { font-weight: 600; letter-spacing: .04em; }
 .hn-pill small { font-size: 11px; color: var(--muted); }
 .hn-pill:hover { border-color: rgba(255, 90, 104, .5); }
-.hn-pill.on { background: linear-gradient(135deg, #e02438, #8c1020); border-color: transparent; color: #fff; box-shadow: 0 8px 22px rgba(224, 36, 56, .38); }
+.hn-pill.on { background: linear-gradient(135deg, #e02438, #8c1020); border-color: transparent; color: #fff; box-shadow: 0 6px 16px rgba(224, 36, 56, .38); }
 .hn-pill.on small { color: rgba(255, 255, 255, .78); }
 .hn-pill:focus-visible, .hn-map-lbl:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .hn-trip-out { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .07); }

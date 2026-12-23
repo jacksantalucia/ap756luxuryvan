@@ -103,7 +103,9 @@ button:disabled { cursor: not-allowed; }
 .bdg { position: absolute; left: 12px; top: 12px; z-index: 2; padding: 3px 10px; border-radius: 8px; background: var(--red-2); font-size: 12px; font-weight: 500; }
 .bdg.static { position: static; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.chips.scroll-x { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); }
+/* A row that scrolls sideways cuts everything at its edges, the glow of the chosen button too. Its padding gives the
+   glow room to fade out and an equal negative margin keeps the layout as it was (also .showcase-pick and .hn-pills). */
+.chips.scroll-x { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -14px calc(-1 * var(--gutter)) -26px; padding: 14px var(--gutter) 26px; }
 .chips.scroll-x::-webkit-scrollbar { display: none; }
 .chip {
   flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; min-height: 40px; border-radius: 99px;
@@ -204,7 +206,7 @@ button.chip:hover { border-color: #444450; }
 @keyframes ringPulse { 50% { box-shadow: 0 0 90px rgba(224, 36, 56, .4), inset 0 0 80px rgba(224, 36, 56, .25); } }
 .showcase-info { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 16px; margin-top: 4px; }
 .showcase-name { font-size: 18px; font-weight: 600; }
-.showcase-pick { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-top: 12px; padding-bottom: 2px; }
+.showcase-pick { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: -2px -16px -24px; padding: 14px 16px 26px; }
 .showcase-pick::-webkit-scrollbar { display: none; }
 
 
@@ -546,13 +548,11 @@ body:has(.vd-cta) .fab, body:has(.booking-foot) .fab, body:has(.pay-foot) .fab, 
 .c2 {
   position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px;
   padding: 26px 20px; border-radius: 28px; border: 1px solid rgba(255, 255, 255, .08);
-  background:
-    radial-gradient(520px 320px at 0% 0%, rgba(224, 36, 56, .28), transparent 65%),
-    radial-gradient(420px 300px at 100% 100%, rgba(90, 10, 20, .55), transparent 70%),
-    linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  background: linear-gradient(112deg, #17161a 0%, #121115 46%, #1d0a0f 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 30px 70px rgba(0, 0, 0, .45);
 }
-.c2::after { content: ''; position: absolute; right: -80px; top: -80px; width: 260px; height: 260px; border-radius: 50%; border: 44px solid rgba(255, 255, 255, .03); pointer-events: none; }
+/* Light trails of passing cars, as in the hero. They run behind the glass rows, which blur them. */
+.c2::after { content: ''; position: absolute; inset: 0 0 0 34%; opacity: .6; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1132 424' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='r' gradientUnits='userSpaceOnUse' x1='470' y1='0' x2='1132' y2='330'%3E%3Cstop stop-color='%23e02438' stop-opacity='0'/%3E%3Cstop offset='.55' stop-color='%23e02438' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23ff4a5a'/%3E%3C/linearGradient%3E%3ClinearGradient id='w' gradientUnits='userSpaceOnUse' x1='560' y1='0' x2='1132' y2='210'%3E%3Cstop stop-color='%23ffe9e2' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23ffe9e2' stop-opacity='.75'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-20%' y='-20%' width='140%' height='140%'%3E%3CfeGaussianBlur stdDeviation='11'/%3E%3C/filter%3E%3C/defs%3E%3Cg filter='url(%23b)' opacity='.55'%3E%3Cpath fill='url(%23w)' d='M420 -10L1140 195V220Z'/%3E%3Cpath fill='url(%23r)' d='M420 -10L1140 256V271Z'/%3E%3Cpath fill='url(%23r)' d='M420 -10L1140 334V379Z'/%3E%3Cpath fill='url(%23r)' d='M420 -10L985 414V454Z'/%3E%3Cpath fill='url(%23r)' d='M420 -10L760 422V442Z'/%3E%3C/g%3E%3Cpath fill='url(%23w)' d='M420 -10L1140 205V210Z'/%3E%3Cpath fill='url(%23r)' d='M420 -10L1140 262V265Z'/%3E%3Cpath fill='url(%23r)' d='M420 -10L1140 352V361Z'/%3E%3Cpath fill='url(%23r)' d='M420 -10L985 430V438Z'/%3E%3Cpath fill='url(%23r)' d='M420 -10L760 430V434Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
 .c2-lead { display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 1; }
 .c2-lead h2 { font-size: clamp(26px, 6vw, 38px); line-height: 1.2; letter-spacing: -.3px; }
 /* Call line: plain icon + number, no box */
@@ -593,6 +593,7 @@ a.c2-chip:hover { border-color: rgba(255, 255, 255, .25); }
 .c2-row:hover .c2-act { background: var(--brand); color: #fff; }
 @media (min-width: 900px) {
   .c2 { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; padding: 44px 44px; }
+  .c2::after { left: 0; opacity: .8; }
 }
 @media (prefers-reduced-motion: reduce) {
   .c2-live { animation: none; }
