@@ -13,6 +13,7 @@ import { fallbackFleet } from '@/lib/fleet';
 import { saveTrip, tripHref } from '@/lib/myTrips';
 import { baht, estimate } from '@/lib/pricing';
 import { routeFromParams } from '@/lib/routes';
+import { readTripDraft } from '@/lib/tripDraft';
 import type { Quote, RentalType, ServiceType, Vehicle } from '@/lib/types';
 
 const TZ = '+07:00';
@@ -75,6 +76,21 @@ export default function BookingForm() {
     api.vehicles().then(setFleet).catch(() => {});
     const r = readAgentRef();
     if (r) setAgent({ code: r.code, name: r.name });
+  }, []);
+
+  // A trip already planned on another page (/booking?draft=1) fills the form; everything stays editable.
+  useEffect(() => {
+    const d = params.get('draft') ? readTripDraft() : null;
+    if (!d) return;
+    setService(d.service);
+    setPickup(d.pickup);
+    setDropoff(d.dropoff);
+    setDate(d.date);
+    setTime(d.time);
+    setEndDate((e) => (e < d.date ? d.date : e));
+    setPassengers(d.passengers);
+    setVehicle(d.vehicle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const applyCode = async () => {
