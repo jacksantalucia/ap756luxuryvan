@@ -39,7 +39,8 @@ export default function HomeMotion() {
       steps.classList.add('hm-steps');
       track = document.createElement('div');
       track.className = 'hm-track';
-      track.innerHTML = `<i></i><img src="${IMG}${matchMedia('(min-width: 600px)').matches ? 'side' : 'front'}.png" alt="" />`;
+      // Seen from the front coming down the phone's line, from the side along the wide one; the browser swaps them as the width changes.
+      track.innerHTML = `<i></i><picture><source media="(min-width: 600px)" srcset="${IMG}side.png" /><img src="${IMG}front.png" alt="" /></picture>`;
       steps.prepend(track);
       onScroll = () => {
         const r = steps.getBoundingClientRect();
