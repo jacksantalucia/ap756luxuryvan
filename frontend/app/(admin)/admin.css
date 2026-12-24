@@ -475,6 +475,7 @@ a.li:hover { background: var(--row-hover-red); }
 .ch-line { --c: #06a54a; } .ch-facebook { --c: #1f6fe5; } .ch-whatsapp { --c: #128c7e; } .ch-wechat { --c: #3a9b2f; } .ch-sms { --c: #6b6b76; } .ch-phone { --c: #2a2a30; }
 .ch { background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--c); }
 .ch-av, .ch-av small { background: var(--c); }
+html[data-admin-theme="dark"] .ch.ch-phone { --c: #b4b4c0; }
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .chips button { border: 1px solid var(--line-2); background: var(--surface); border-radius: 99px; padding: 3px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; color: var(--ink-2); }
 .chips button.on { border-color: var(--red); color: var(--red); background: var(--red-soft); }

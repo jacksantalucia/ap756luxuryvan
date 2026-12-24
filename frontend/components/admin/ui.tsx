@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AdminApiError } from '@/lib/admin/api';
 import { useAuth } from './auth';
 import { IAlert, ICheck, IChevL, IChevR, IShield, IX } from './icons';
@@ -232,7 +233,8 @@ export function Modal({
     };
   }, [onClose]);
 
-  return (
+  // Drawn in <body>: a card's backdrop-filter would hold a fixed overlay inside the card, off screen in a long list.
+  return createPortal(
     <div className={`overlay ${drawer ? 'drawer-ov' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={drawer ? 'drawer' : `modal ${size ?? ''}`} role="dialog" aria-modal="true">
         <div className="modal-h">
@@ -246,7 +248,8 @@ export function Modal({
         </div>
         {footer && <div className="modal-f">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

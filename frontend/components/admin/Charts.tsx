@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
 /*
  * Small SVG charts for the back office, following the dataviz rules:
@@ -15,6 +15,15 @@ export interface Series {
   key: string;
   label: string;
   color: string; // CSS color / var
+}
+
+/** The chart as a table, for screen readers. A table ignores .sr's 1px height and would make the page longer, so a box hides it. */
+function SrTable({ children }: { children: ReactNode }) {
+  return (
+    <div className="sr">
+      <table>{children}</table>
+    </div>
+  );
 }
 
 function niceMax(v: number): number {
@@ -169,7 +178,7 @@ export function ColumnChart({
           ))}
         </div>
       )}
-      <table className="sr">
+      <SrTable>
         <caption>{title}</caption>
         <thead>
           <tr>
@@ -189,7 +198,7 @@ export function ColumnChart({
             </tr>
           ))}
         </tbody>
-      </table>
+      </SrTable>
     </div>
   );
 }
@@ -317,11 +326,11 @@ export function LineChart({
           ))}
         </div>
       )}
-      <table className="sr">
+      <SrTable>
         <caption>{title}</caption>
         <thead><tr><th>{labelKey}</th>{series.map((s) => <th key={s.key}>{s.label}</th>)}</tr></thead>
         <tbody>{data.map((d, i) => <tr key={i}><td>{String(d[labelKey])}</td>{series.map((s) => <td key={s.key}>{fmt(Number(d[s.key]) || 0)}</td>)}</tr>)}</tbody>
-      </table>
+      </SrTable>
     </div>
   );
 }
@@ -401,10 +410,10 @@ export function Donut({
           </div>
         ))}
       </div>
-      <table className="sr">
+      <SrTable>
         <caption>{title}</caption>
         <tbody>{rows.map((row) => <tr key={row.key}><td>{row.label}</td><td>{format(row.value)}</td></tr>)}</tbody>
-      </table>
+      </SrTable>
     </div>
   );
 }
