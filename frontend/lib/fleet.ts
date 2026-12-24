@@ -40,15 +40,6 @@ export const fallbackFleet: Vehicle[] = [
     amenities: ['Wi-Fi', 'ประตูสไลด์ไฟฟ้า', 'ม่านบังแดด', 'น้ำดื่ม', 'ผ้าเย็น', 'ช่องชาร์จ'],
     seat_layout: [[front, driver], [lounge30, gap, lounge30], [bench, bench, bench]],
   },
-  {
-    slug: 'toyota-majesty', brand: 'Toyota', model: 'Majesty', name: 'Toyota Majesty',
-    tagline: 'VIP Van กว้างขวาง เหมาะกับกรุ๊ปและครอบครัว',
-    description: 'รถตู้ VIP พรีเมียม ภายในกว้าง เบาะ Captain Seat แถวกลาง ระบบแอร์ทั่วคัน ขับขี่นุ่มนวล ราคาเป็นมิตร เหมาะกับทริปต่างจังหวัดและงานสัมมนา',
-    seats: 9, luggage: 6, color: '#d91f33', body_style: 'van', badge: 'คุ้มค่า', rating: 4.9,
-    pricing: { base_fare: 2200, included_km: 20, price_per_km: 18, hourly_rate: 850, min_hours: 4, daily_rate: 5900 },
-    amenities: ['Wi-Fi', 'แอร์ทั่วคัน', 'ทีวี', 'น้ำดื่ม', 'ผ้าเย็น', 'ช่องชาร์จ'],
-    seat_layout: [[front, driver], [vipCaptain, gap, vipCaptain], [bench, bench, bench], [bench, bench, bench]],
-  },
 ];
 
 /** Body proportions per model for the 3D renderer. */
@@ -56,7 +47,6 @@ export const vanShape: Record<string, { length: number; height: number; hood: nu
   'mercedes-benz-sprinter': { length: 330, height: 150, hood: 50, roof: 0.96 },
   'toyota-alphard-40': { length: 290, height: 118, hood: 62, roof: 0.88 },
   'toyota-alphard-30': { length: 285, height: 115, hood: 60, roof: 0.88 },
-  'toyota-majesty': { length: 310, height: 132, hood: 56, roof: 0.92 },
 };
 
 /** Generic proportions for vehicles added later in the CMS, by body style. */

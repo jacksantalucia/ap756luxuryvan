@@ -74,19 +74,6 @@ class VehicleSeeder extends Seeder
                 'seat_layout' => [[$front, $driver], [$lounge30, $gap, $lounge30], [$bench, $bench, $bench]],
                 'rating' => 4.9, 'sort' => 3,
             ],
-            [
-                'slug' => 'toyota-majesty',
-                'brand' => 'Toyota',
-                'model' => 'Majesty',
-                'tagline' => 'VIP Van กว้างขวาง เหมาะกับกรุ๊ปและครอบครัว',
-                'description' => 'รถตู้ VIP พรีเมียม ภายในกว้าง เบาะ Captain Seat แถวกลาง ระบบแอร์ทั่วคัน ขับขี่นุ่มนวล ราคาเป็นมิตร เหมาะกับทริปต่างจังหวัดและงานสัมมนา',
-                'seats' => 9, 'luggage' => 6, 'color' => '#d91f33', 'body_style' => 'van', 'badge' => 'คุ้มค่า',
-                'base_fare' => 2200, 'included_km' => 20, 'price_per_km' => 18,
-                'hourly_rate' => 850, 'min_hours' => 4, 'daily_rate' => 5900,
-                'amenities' => ['Wi-Fi', 'แอร์ทั่วคัน', 'ทีวี', 'น้ำดื่ม', 'ผ้าเย็น', 'ช่องชาร์จ'],
-                'seat_layout' => [[$front, $driver], [$vipCaptain, $gap, $vipCaptain], [$bench, $bench, $bench], [$bench, $bench, $bench]],
-                'rating' => 4.9, 'sort' => 4,
-            ],
         ];
 
         foreach ($fleet as $v) {

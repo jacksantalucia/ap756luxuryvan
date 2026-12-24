@@ -145,6 +145,8 @@ function DriverForm({ driver, vehicles, onClose, onSaved }: { driver: Driver | n
   const { busy, run } = useAction();
   const { confirm, dialog } = useConfirm();
   const set = (k: keyof typeof f, v: unknown) => setF((s) => ({ ...s, [k]: v }));
+  // Only models on sale are offered; a driver whose model was hidden since keeps it until someone picks another.
+  const own = driver?.vehicle_id && !vehicles.some((v) => v.id === driver.vehicle_id) ? [{ id: driver.vehicle_id, name: `${driver.vehicle} (เลิกใช้แล้ว)` }] : [];
 
   const save = () =>
     run(async () => {
@@ -186,7 +188,7 @@ function DriverForm({ driver, vehicles, onClose, onSaved }: { driver: Driver | n
         <Field label="รถประจำ (รุ่น)">
           <select className="inp" value={f.vehicle_id} onChange={(e) => set('vehicle_id', e.target.value)}>
             <option value="">ไม่ระบุ</option>
-            {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            {[...own, ...vehicles].map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
           </select>
         </Field>
         <Field label="ทะเบียนรถ"><input className="inp" value={f.plate_no} onChange={(e) => set('plate_no', e.target.value)} /></Field>

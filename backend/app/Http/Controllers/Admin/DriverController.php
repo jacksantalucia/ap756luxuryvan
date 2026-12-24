@@ -38,7 +38,7 @@ class DriverController extends Controller
                 'clock_in' => $clock->get($d->id)?->clock_in?->toIso8601String(),
                 'clock_out' => $clock->get($d->id)?->clock_out?->toIso8601String(),
             ]),
-            'vehicles' => \App\Models\Vehicle::orderBy('sort')->get(['id', 'brand', 'model'])->map(fn ($v) => ['id' => $v->id, 'name' => $v->name]),
+            'vehicles' => \App\Models\Vehicle::where('is_active', true)->orderBy('sort')->get(['id', 'brand', 'model'])->map(fn ($v) => ['id' => $v->id, 'name' => $v->name]),
         ]);
     }
 

@@ -53,7 +53,7 @@ const COLORS = [
   { hex: '#1f3a5f', label: 'น้ำเงิน' },
 ];
 
-const BODY: Record<string, string> = { mpv: 'MPV (ทรงแบบ Alphard)', van: 'รถตู้หลังคาสูง (ทรงแบบ Sprinter / Majesty)', sedan: 'รถเก๋ง (ทรงแบบ E-Class)' };
+const BODY: Record<string, string> = { mpv: 'MPV (ทรงแบบ Alphard)', van: 'รถตู้หลังคาสูง (ทรงแบบ Sprinter)', sedan: 'รถเก๋ง (ทรงแบบ E-Class)' };
 
 const blankVehicle: VehicleRow = {
   id: 0, slug: '', brand: '', model: '', tagline: '', description: '', seats: 7, luggage: 4, color: '#0f0f13', body_style: 'mpv', badge: '',

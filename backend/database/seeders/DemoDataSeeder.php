@@ -45,8 +45,8 @@ class DemoDataSeeder extends Seeder
             ['สมชาย ใจดี', 'ชาย', 'toyota-alphard-40', 'ฮว 7561', ['th', 'en'], 4.9],
             ['ประเสริฐ มีสุข', 'เสริฐ', 'mercedes-benz-sprinter', 'ฮฬ 7562', ['th', 'en', 'zh'], 5.0],
             ['วิชัย ศรีสุข', 'ชัย', 'toyota-alphard-30', 'ฮอ 7563', ['th'], 4.7],
-            ['อนุชา บุญมา', 'นุ', 'toyota-majesty', 'ฮม 7564', ['th', 'en'], 4.8],
-            ['ธนพล แก้วใส', 'พล', 'toyota-majesty', 'ฮม 7565', ['th'], 4.6],
+            ['อนุชา บุญมา', 'นุ', 'mercedes-benz-sprinter', 'ฮม 7564', ['th', 'en'], 4.8],
+            ['ธนพล แก้วใส', 'พล', 'toyota-alphard-30', 'ฮม 7565', ['th'], 4.6],
             ['กิตติ ทองดี', 'ตี๋', 'toyota-alphard-40', 'ฮว 7566', ['th', 'en', 'ja'], 4.9],
         ];
         $drivers = collect($driverData)->map(fn ($d, $i) => Driver::firstOrCreate(['plate_no' => $d[3]], [
@@ -191,7 +191,7 @@ class DemoDataSeeder extends Seeder
         // CMS
         if (CmsItem::count() === 0) {
             CmsItem::create(['type' => 'announcement', 'title' => 'รับจองล่วงหน้าช่วงปีใหม่แล้ววันนี้', 'body' => 'จองก่อน 20 ธ.ค. รับส่วนลด 5% สำหรับทริปต่างจังหวัด', 'link_url' => '/booking', 'sort' => 1]);
-            CmsItem::create(['type' => 'promotion', 'title' => 'รับส่งสุวรรณภูมิ เริ่ม ฿2,200', 'body' => 'Toyota Majesty พร้อมคนขับ รวมค่าทางด่วน', 'link_url' => '/booking?service=airport', 'sort' => 1]);
+            CmsItem::create(['type' => 'promotion', 'title' => 'รับส่งสุวรรณภูมิ เริ่ม ฿3,100', 'body' => 'Toyota ALPHARD 30 พร้อมคนขับ รวมค่าทางด่วน', 'link_url' => '/booking?service=airport', 'sort' => 1]);
             $faqs = [
                 ['ราคารวมค่าน้ำมันและค่าทางด่วนหรือไม่?', 'ราคารวมคนขับและน้ำมันแล้ว ค่าทางด่วนและที่จอดรถตามจริง ยกเว้นแพ็กเกจที่ระบุว่ารวม'],
                 ['ต้องจองล่วงหน้ากี่วัน?', 'แนะนำอย่างน้อย 1 วัน ช่วงเทศกาลควรจองล่วงหน้า 3-7 วัน'],
