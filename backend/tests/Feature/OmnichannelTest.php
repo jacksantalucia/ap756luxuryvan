@@ -113,7 +113,7 @@ class OmnichannelTest extends TestCase
         $this->assertStringContainsString('/booking?ch=facebook ', OmniMessage::where('conversation_id', $id)->latest('id')->value('body'));
 
         $channels = collect($this->as($manager)->getJson('/api/admin/omni/settings')->assertOk()->json('channels'))->keyBy('key');
-        $this->assertSame('FB', $channels['facebook']['prefix']);
+        $this->assertSame('APFB', $channels['facebook']['prefix']);
         $this->assertStringEndsWith('/booking?ch=line', $channels['line']['booking_url']);
         $this->assertNull($channels['phone']['booking_url']);
     }

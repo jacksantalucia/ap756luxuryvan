@@ -26,9 +26,9 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key'];
 
 const SAMPLE: Record<string, string> = {
-  name: 'สมศรี', code: 'LN8S55LE', vehicle: 'Toyota ALPHARD 40', pickup_at: '5 ธ.ค. 09:00 น.', pickup: 'สนามบินสุวรรณภูมิ', dropoff: 'โรงแรมพัทยา',
+  name: 'สมศรี', code: 'APLN8S55LE', vehicle: 'Toyota ALPHARD 40', pickup_at: '5 ธ.ค. 09:00 น.', pickup: 'สนามบินสุวรรณภูมิ', dropoff: 'โรงแรมพัทยา',
   total: '4,100 บาท', paid: '1,230 บาท', outstanding: '2,870 บาท', driver: 'สมชาย (ชาย)', driver_phone: '089-xxx-xxxx', plate: '1กข 1234', reason: 'ลูกค้าเลื่อนเดินทาง',
-  link: 'https://…/booking/LN8S55LE',
+  link: 'https://…/booking/APLN8S55LE',
 };
 const preview = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => SAMPLE[k] ?? m);
 
@@ -206,7 +206,7 @@ function ChannelsTab() {
         ปิดช่องทางเพื่อหยุดส่งข้อความและแจ้งเตือนทางช่องทางนั้น การเชื่อมต่อกับแพลตฟอร์มจริง (LINE Messaging API, Meta สำหรับ Messenger / WhatsApp, WeChat, ผู้ให้บริการ SMS) ต้องให้ทีม IT ตั้งค่าคีย์บนเซิร์ฟเวอร์ภายหลัง
       </p>
       <p className="sm ink2">
-        เลขจอง 2 ตัวแรกบอกช่องทางที่ลูกค้าจอง ให้นำลิงก์ของแต่ละช่องทางไปใส่ในเมนู ปุ่ม หรือโพสต์ของช่องทางนั้น ถ้าลูกค้าเข้าเว็บด้วยลิงก์อื่น ระบบนับเป็นเว็บไซต์ (WB) ส่วนลูกค้าที่มาจากลิงก์แนะนำของ Agent ได้เลข AG เสมอ
+        เลขจองขึ้นต้นด้วย AP ตามด้วย 2 ตัวที่บอกช่องทางที่ลูกค้าจอง ให้นำลิงก์ของแต่ละช่องทางไปใส่ในเมนู ปุ่ม หรือโพสต์ของช่องทางนั้น ถ้าลูกค้าเข้าเว็บด้วยลิงก์อื่น ระบบนับเป็นเว็บไซต์ (APWB) ส่วนลูกค้าที่มาจากลิงก์แนะนำของ Agent ได้เลข APAG เสมอ
       </p>
       <div className="tbl-wrap">
         <table className="tbl">

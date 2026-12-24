@@ -25,12 +25,12 @@ class Booking extends Model
     public const PAYMENT_WINDOW_HOURS = 2;
 
     /**
-     * Where a booking came from => first two letters of its number. The number is the only record of the channel and
-     * never changes, because the customer already has it. Numbers from before the channels (Dec 2026) start with AP.
+     * Where a booking came from => how its number starts: AP and the channel's two letters. The number is the only
+     * record of the channel and never changes, because the customer already has it.
      */
     public const CHANNEL_PREFIXES = [
-        'web' => 'WB', 'line' => 'LN', 'facebook' => 'FB', 'whatsapp' => 'WA', 'wechat' => 'WC',
-        'agent' => 'AG', 'sms' => 'SM', 'phone' => 'PH',
+        'web' => 'APWB', 'line' => 'APLN', 'facebook' => 'APFB', 'whatsapp' => 'APWA', 'wechat' => 'APWC',
+        'agent' => 'APAG', 'sms' => 'APSM', 'phone' => 'APPH',
     ];
 
     public const CHANNEL_LABELS = [
@@ -110,7 +110,7 @@ class Booking extends Model
         });
     }
 
-    /** A free booking number for a channel, e.g. LN8S55LE. An unknown channel counts as the website. */
+    /** A free booking number for a channel, e.g. APLN8S55LE. An unknown channel counts as the website. */
     public static function newCode(?string $channel = 'web'): string
     {
         $prefix = self::CHANNEL_PREFIXES[$channel] ?? self::CHANNEL_PREFIXES['web'];
@@ -121,10 +121,16 @@ class Booking extends Model
         return $code;
     }
 
-    /** The channel the number tells, or null for the old AP numbers. */
+    /**
+     * The channel the number tells. Two older shapes of eight characters are still in use: LN8S55LE (the channel
+     * without AP, Dec 2026) and before that AP8S55LE, which tells no channel, whatever letters follow the AP.
+     */
     public function channel(): ?string
     {
-        return array_search(substr((string) $this->code, 0, 2), self::CHANNEL_PREFIXES, true) ?: null;
+        $code = (string) $this->code;
+        $prefix = strlen($code) > 8 ? substr($code, 0, 4) : 'AP'.substr($code, 0, 2);
+
+        return array_search($prefix, self::CHANNEL_PREFIXES, true) ?: null;
     }
 
     /** The booking a customer opens with the key of their link. An unknown number and a wrong key get the same answer. */

@@ -103,7 +103,7 @@ class AgentProgramTest extends TestCase
         $b = $this->book('AG-0001');
         $this->assertSame($agent->id, $b->agent_id);
         $this->assertSame('agent', $b->source);
-        $this->assertStringStartsWith('AG', $b->code);
+        $this->assertStringStartsWith('APAG', $b->code);
         // The first message to the customer already carries the final number.
         $this->assertStringContainsString($b->code, OmniMessage::where('booking_id', $b->id)->where('event', 'booking_created')->value('body'));
         $this->assertEquals(10, $b->agent_rate);
@@ -133,7 +133,7 @@ class AgentProgramTest extends TestCase
         $this->activeAgent();
         $own = $this->book('AG-0001', '081-234-5678'); // the agent's own phone
         $this->assertNull($own->agent_id);
-        $this->assertStringStartsWith('WB', $own->code);
+        $this->assertStringStartsWith('APWB', $own->code);
         $this->assertNull($this->book('AG-0099')->agent_id);
         $this->assertSame('web', $this->book(null)->source);
     }

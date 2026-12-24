@@ -60,25 +60,28 @@ class PublicBookingTest extends TestCase
 
     public function test_the_booking_number_tells_the_channel(): void
     {
-        foreach (['line' => 'LN', 'facebook' => 'FB', 'whatsapp' => 'WA', 'wechat' => 'WC'] as $channel => $prefix) {
+        foreach (['line' => 'APLN', 'facebook' => 'APFB', 'whatsapp' => 'APWA', 'wechat' => 'APWC'] as $channel => $prefix) {
             $b = Booking::where('code', $this->book(['channel' => $channel]))->firstOrFail();
             $this->assertMatchesRegularExpression("/^{$prefix}[A-Z0-9]{6}$/", $b->code);
             $this->assertSame($channel, $b->channel());
         }
-        $this->assertStringStartsWith('WB', $this->book());
+        $this->assertStringStartsWith('APWB', $this->book());
         // Only a real referral makes an agent booking, and an unknown channel never costs a booking.
-        $this->assertStringStartsWith('WB', $this->book(['channel' => 'agent']));
-        $this->assertStringStartsWith('WB', $this->book(['channel' => 'tiktok']));
+        $this->assertStringStartsWith('APWB', $this->book(['channel' => 'agent']));
+        $this->assertStringStartsWith('APWB', $this->book(['channel' => 'tiktok']));
     }
 
-    public function test_numbers_from_before_the_channels_still_open(): void
+    public function test_older_numbers_still_open(): void
     {
         $b = Booking::where('code', $this->book())->firstOrFail();
-        $b->forceFill(['code' => 'AP8S55LE'])->saveQuietly();
+        // The oldest ones tell no channel, even when chance put a channel's letters after the AP.
+        foreach (['AP8S55LE' => null, 'APWB55LE' => null, 'LN8S55LE' => 'line'] as $code => $channel) {
+            $b->forceFill(['code' => $code])->saveQuietly();
 
-        $this->assertNull($b->channel());
-        $this->postJson('/api/bookings/lookup', ['code' => 'ap8s55le', 'phone' => '0800000099'])->assertOk()->assertJsonPath('code', 'AP8S55LE');
-        $this->getJson('/api/bookings/AP8S55LE', $this->key('AP8S55LE'))->assertOk();
+            $this->assertSame($channel, $b->channel());
+            $this->postJson('/api/bookings/lookup', ['code' => strtolower($code), 'phone' => '0800000099'])->assertOk()->assertJsonPath('code', $code);
+            $this->getJson("/api/bookings/$code", $this->key($code))->assertOk();
+        }
     }
 
     public function test_booking_deposit_and_balance_after_the_trip(): void
