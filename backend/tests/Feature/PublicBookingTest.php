@@ -33,9 +33,9 @@ class PublicBookingTest extends TestCase
         $this->assertSame($count, Vehicle::count());
     }
 
-    private function book(): string
+    private function book(array $extra = []): string
     {
-        return $this->postJson('/api/bookings', [
+        return $this->postJson('/api/bookings', $extra + [
             'vehicle' => 'toyota-alphard-40',
             'service_type' => 'airport',
             'rental_type' => 'transfer',
@@ -56,6 +56,29 @@ class PublicBookingTest extends TestCase
     private function pay(string $code, string $plan): int
     {
         return $this->postJson("/api/bookings/$code/payments", ['method' => 'qr_promptpay', 'plan' => $plan], $this->key($code))->assertCreated()->json('payment_id');
+    }
+
+    public function test_the_booking_number_tells_the_channel(): void
+    {
+        foreach (['line' => 'LN', 'facebook' => 'FB', 'whatsapp' => 'WA', 'wechat' => 'WC'] as $channel => $prefix) {
+            $b = Booking::where('code', $this->book(['channel' => $channel]))->firstOrFail();
+            $this->assertMatchesRegularExpression("/^{$prefix}[A-Z0-9]{6}$/", $b->code);
+            $this->assertSame($channel, $b->channel());
+        }
+        $this->assertStringStartsWith('WB', $this->book());
+        // Only a real referral makes an agent booking, and an unknown channel never costs a booking.
+        $this->assertStringStartsWith('WB', $this->book(['channel' => 'agent']));
+        $this->assertStringStartsWith('WB', $this->book(['channel' => 'tiktok']));
+    }
+
+    public function test_numbers_from_before_the_channels_still_open(): void
+    {
+        $b = Booking::where('code', $this->book())->firstOrFail();
+        $b->forceFill(['code' => 'AP8S55LE'])->saveQuietly();
+
+        $this->assertNull($b->channel());
+        $this->postJson('/api/bookings/lookup', ['code' => 'ap8s55le', 'phone' => '0800000099'])->assertOk()->assertJsonPath('code', 'AP8S55LE');
+        $this->getJson('/api/bookings/AP8S55LE', $this->key('AP8S55LE'))->assertOk();
     }
 
     public function test_booking_deposit_and_balance_after_the_trip(): void

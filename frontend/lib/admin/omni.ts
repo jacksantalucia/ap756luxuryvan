@@ -39,6 +39,9 @@ export interface ChannelInfo {
   label: string;
   enabled: boolean;
   live: boolean;
+  /** First two letters of a booking number made through this channel. */
+  prefix: string;
+  booking_url: string | null;
 }
 
 export interface ConvBooking {

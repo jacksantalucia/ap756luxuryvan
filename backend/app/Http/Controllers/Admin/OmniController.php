@@ -31,6 +31,9 @@ class OmniController extends Controller
             'label' => Conversation::CHANNEL_LABELS[$ch],
             'enabled' => (bool) ($cfg[$ch]['enabled'] ?? true),
             'live' => $this->omni->isLive($ch),
+            // For the channel's own menu, page button or posts. Nobody clicks a link on the phone.
+            'prefix' => Booking::CHANNEL_PREFIXES[$ch],
+            'booking_url' => $ch === 'phone' ? null : Omnichannel::bookingFormUrl($ch),
         ])->all();
     }
 
@@ -149,7 +152,7 @@ class OmniController extends Controller
             'code' => ['required_if:type,payment', 'nullable', 'string', 'exists:bookings,code'],
         ]);
         if ($data['type'] === 'booking_form') {
-            $text = 'จองรถตู้ออนไลน์ได้ที่ '.Omnichannel::siteUrl('/booking').' ระบบคำนวณราคาให้อัตโนมัติค่ะ';
+            $text = 'จองรถตู้ออนไลน์ได้ที่ '.Omnichannel::bookingFormUrl($conversation->channel).' ระบบคำนวณราคาให้อัตโนมัติค่ะ';
         } else {
             $b = Booking::where('code', $data['code'])->firstOrFail();
             if (! in_array($b->status, Booking::ACTIVE_STATUSES, true)) {

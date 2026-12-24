@@ -49,6 +49,8 @@ export interface Order {
   paid_amount: number;
   outstanding: number;
   source?: 'web' | 'chat' | 'admin' | 'agent';
+  /** Told by the first two letters of the code; null for the old AP numbers. */
+  channel_label?: string | null;
   agent_id?: number | null;
   created_at: string;
 }

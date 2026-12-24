@@ -105,6 +105,19 @@ class OmnichannelTest extends TestCase
         $this->assertSame(1, OmniMessage::where('booking_id', $b->id)->where('event', 'driver_arrived')->count());
     }
 
+    public function test_the_booking_link_sent_in_a_chat_names_the_channel(): void
+    {
+        $manager = $this->login('manager');
+        $id = $this->as($manager)->postJson('/api/admin/omni/simulate', ['channel' => 'facebook', 'name' => 'คุณดี', 'text' => 'สนใจจองรถ'])->assertSuccessful()->json('conversation_id');
+        $this->as($manager)->postJson("/api/admin/omni/conversations/$id/link", ['type' => 'booking_form'])->assertCreated();
+        $this->assertStringContainsString('/booking?ch=facebook ', OmniMessage::where('conversation_id', $id)->latest('id')->value('body'));
+
+        $channels = collect($this->as($manager)->getJson('/api/admin/omni/settings')->assertOk()->json('channels'))->keyBy('key');
+        $this->assertSame('FB', $channels['facebook']['prefix']);
+        $this->assertStringEndsWith('/booking?ch=line', $channels['line']['booking_url']);
+        $this->assertNull($channels['phone']['booking_url']);
+    }
+
     public function test_disabled_event_is_not_sent_and_settings_need_permission(): void
     {
         $sales = $this->login('sales');

@@ -67,7 +67,7 @@ function OrderView({ code }: { code: string }) {
             {o.code} <Badge tone={statusTone(o.status)} dot>{o.status_label}</Badge>
             {o.price_status === 'confirmed' ? <Badge tone="good">ยืนยันราคาแล้ว</Badge> : !closed && <Badge tone="warn">รอยืนยันราคา</Badge>}
           </h2>
-          <p className="mut">สร้างเมื่อ {fmtDateTime(o.created_at)}</p>
+          <p className="mut">สร้างเมื่อ {fmtDateTime(o.created_at)}{o.channel_label && ` · จองจาก ${o.channel_label}`}</p>
         </div>
         <div className="row wrap">
           {can('dispatch.view') && !closed && (

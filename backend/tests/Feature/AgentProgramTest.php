@@ -6,6 +6,7 @@ use App\Models\Agent;
 use App\Models\AgentCommission;
 use App\Models\Booking;
 use App\Models\Expense;
+use App\Models\OmniMessage;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -102,6 +103,9 @@ class AgentProgramTest extends TestCase
         $b = $this->book('AG-0001');
         $this->assertSame($agent->id, $b->agent_id);
         $this->assertSame('agent', $b->source);
+        $this->assertStringStartsWith('AG', $b->code);
+        // The first message to the customer already carries the final number.
+        $this->assertStringContainsString($b->code, OmniMessage::where('booking_id', $b->id)->where('event', 'booking_created')->value('body'));
         $this->assertEquals(10, $b->agent_rate);
         $this->assertSame(0, AgentCommission::count()); // nothing until the customer pays
 
@@ -127,7 +131,9 @@ class AgentProgramTest extends TestCase
     public function test_no_commission_for_self_referral_or_unknown_codes(): void
     {
         $this->activeAgent();
-        $this->assertNull($this->book('AG-0001', '081-234-5678')->agent_id); // the agent's own phone
+        $own = $this->book('AG-0001', '081-234-5678'); // the agent's own phone
+        $this->assertNull($own->agent_id);
+        $this->assertStringStartsWith('WB', $own->code);
         $this->assertNull($this->book('AG-0099')->agent_id);
         $this->assertSame('web', $this->book(null)->source);
     }

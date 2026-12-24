@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { DriverCard, NextSteps, TripProgress } from '@/components/AfterBooking';
+import BookingTicket from '@/components/BookingTicket';
 import BookingUnlock from '@/components/BookingUnlock';
 import { ContactGrid } from '@/components/ContactLinks';
 import { IconCheck, IconClock, IconPin } from '@/components/Icons';
@@ -84,6 +85,8 @@ function BookingStatus({ code }: { code: string }) {
   const st = STATUS[b.status];
   const paid = b.paid_amount > 0 && ['deposit_paid', 'paid', 'confirmed', 'completed'].includes(b.status);
   const ahead = paid && b.status !== 'completed' && !b.trip_status;
+  const arrived = b.status === 'completed' || b.trip_status === 'dropped_off' || b.trip_status === 'closed';
+  const ticket = paid && !arrived && <BookingTicket b={b} />;
   const unconfirmed = isPending(b);
   const waiting = unconfirmed && !gaveUp;
   const failed = b.outstanding > 0 && b.payments?.some((p) => String(p.id) === paymentId && ['failed', 'expired'].includes(p.status));
@@ -108,6 +111,8 @@ function BookingStatus({ code }: { code: string }) {
       {unconfirmed && gaveUp && <div className="alert">ยังไม่ได้รับยืนยันการชำระเงิน หากชำระแล้วกรุณาติดต่อทีมงานพร้อมหมายเลขการจอง {b.code}</div>}
       {failed && <div className="alert">การชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>}
 
+      {/* First thing after paying. Whoever scans the QR later already has the ticket and wants the news first. */}
+      {returnedFromPayment && ticket}
       {ahead && !waiting && <NextSteps b={b} />}
       {paid && <TripProgress b={b} />}
       {b.driver && <DriverCard d={b.driver} />}
@@ -136,6 +141,8 @@ function BookingStatus({ code }: { code: string }) {
         </ul>
         {b.distance_km ? <div className="mut xs">ระยะทางโดยประมาณ ~{b.distance_km} กม.</div> : null}
       </div>
+
+      {!returnedFromPayment && ticket}
 
       <div className="card pad">
         <ul className="lines">

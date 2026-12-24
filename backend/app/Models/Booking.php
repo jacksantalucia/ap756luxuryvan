@@ -24,6 +24,20 @@ class Booking extends Model
     /** Unpaid bookings are released after this many hours (routes/console.php). */
     public const PAYMENT_WINDOW_HOURS = 2;
 
+    /**
+     * Where a booking came from => first two letters of its number. The number is the only record of the channel and
+     * never changes, because the customer already has it. Numbers from before the channels (Dec 2026) start with AP.
+     */
+    public const CHANNEL_PREFIXES = [
+        'web' => 'WB', 'line' => 'LN', 'facebook' => 'FB', 'whatsapp' => 'WA', 'wechat' => 'WC',
+        'agent' => 'AG', 'sms' => 'SM', 'phone' => 'PH',
+    ];
+
+    public const CHANNEL_LABELS = [
+        'web' => 'เว็บไซต์', 'line' => 'LINE', 'facebook' => 'Facebook', 'whatsapp' => 'WhatsApp', 'wechat' => 'WeChat',
+        'agent' => 'Agent', 'sms' => 'SMS', 'phone' => 'โทรศัพท์',
+    ];
+
     protected $guarded = ['id'];
 
     /** Opens the booking without any other check: only given out through customerUrl() and the customer API. */
@@ -67,12 +81,7 @@ class Booking extends Model
     protected static function booted(): void
     {
         static::creating(function (Booking $booking) {
-            if (! $booking->code) {
-                do {
-                    $code = 'AP'.strtoupper(Str::random(6));
-                } while (static::where('code', $code)->exists());
-                $booking->code = $code;
-            }
+            $booking->code ??= self::newCode();
             $booking->access_key ??= Str::random(32);
         });
 
@@ -101,6 +110,23 @@ class Booking extends Model
         });
     }
 
+    /** A free booking number for a channel, e.g. LN8S55LE. An unknown channel counts as the website. */
+    public static function newCode(?string $channel = 'web'): string
+    {
+        $prefix = self::CHANNEL_PREFIXES[$channel] ?? self::CHANNEL_PREFIXES['web'];
+        do {
+            $code = $prefix.strtoupper(Str::random(6));
+        } while (static::where('code', $code)->exists());
+
+        return $code;
+    }
+
+    /** The channel the number tells, or null for the old AP numbers. */
+    public function channel(): ?string
+    {
+        return array_search(substr((string) $this->code, 0, 2), self::CHANNEL_PREFIXES, true) ?: null;
+    }
+
     /** The booking a customer opens with the key of their link. An unknown number and a wrong key get the same answer. */
     public static function openedBy(string $code, ?string $key): self
     {
@@ -110,7 +136,7 @@ class Booking extends Model
         return $b;
     }
 
-    /** The customer's own link, e.g. /booking/APXXXXXX?k=… ($page: booking | payment). */
+    /** The customer's own link, e.g. /booking/WBXXXXXX?k=… ($page: booking | payment). */
     public function customerPath(string $page = 'booking'): string
     {
         return "/{$page}/{$this->code}?k={$this->access_key}";
@@ -241,6 +267,7 @@ class Booking extends Model
             'paid_amount' => (int) $this->paid_amount,
             'outstanding' => $this->outstandingAmount(),
             'source' => $this->source,
+            'channel_label' => self::CHANNEL_LABELS[$this->channel()] ?? null,
             'agent_id' => $this->agent_id,
             'created_at' => $this->created_at?->toIso8601String(),
         ];

@@ -401,7 +401,7 @@ function ExpenseForm({ expense, categories, onClose, onSaved }: { expense: Expen
         </div>
         <Field label="ผู้ขาย"><input className="inp" value={f.vendor} onChange={(e) => set('vendor', e.target.value)} /></Field>
         <Field label="เลขที่ใบเสร็จ"><input className="inp" value={f.receipt_no} onChange={(e) => set('receipt_no', e.target.value)} /></Field>
-        <Field label="อ้างอิงเลขที่จอง (ถ้ามี)" error={errs.booking_code} className="span2"><input className="inp" value={f.booking_code} onChange={(e) => set('booking_code', e.target.value)} placeholder="APXXXXXX" /></Field>
+        <Field label="อ้างอิงเลขที่จอง (ถ้ามี)" error={errs.booking_code} className="span2"><input className="inp" value={f.booking_code} onChange={(e) => set('booking_code', e.target.value)} placeholder="WBXXXXXX" /></Field>
       </div>
       {dialog}
     </Modal>

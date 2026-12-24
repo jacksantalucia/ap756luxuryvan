@@ -126,6 +126,7 @@ class AiChatbotTest extends TestCase
 
         $b = Booking::where('conversation_id', $c->id)->firstOrFail();
         $this->assertSame('chat', $b->source);
+        $this->assertStringStartsWith('LN', $b->code); // a LINE chat
         $this->assertSame(Booking::STATUS_PENDING_PAYMENT, $b->status);
         $this->assertSame('0812345678', $b->phone);
         $this->assertSame($b->id, $c->fresh()->booking_id);

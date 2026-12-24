@@ -20,8 +20,9 @@ class BookingCreator
     /**
      * @param  array  $data  validated fields of StoreBookingRequest
      * @param  array  $extra  extra columns, e.g. ['source' => 'chat', 'conversation_id' => 1]
+     * @param  string  $channel  a key of Booking::CHANNEL_PREFIXES: decides how the booking number starts
      */
-    public function create(array $data, array $extra = []): Booking
+    public function create(array $data, array $extra = [], string $channel = 'web'): Booking
     {
         $vehicle = Vehicle::where('slug', $data['vehicle'])->where('is_active', true)->firstOrFail();
 
@@ -43,6 +44,7 @@ class BookingCreator
         $customer = Customer::fromBooking($data['customer_name'], $data['phone']);
 
         return Booking::create([
+            'code' => Booking::newCode($channel),
             'vehicle_id' => $vehicle->id,
             'customer_id' => $customer->id,
             'customer_name' => $data['customer_name'],

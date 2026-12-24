@@ -32,17 +32,13 @@ class AgentCommissions
         return Agent::where('status', 'active')->where('code', sprintf('AG-%04d', (int) $digits))->first();
     }
 
-    /** Tags a new website booking with the referring agent. Returns the agent, or null when the code does not apply. */
-    public function attach(Booking $b, ?string $ref): ?Agent
+    /** The agent who referred a new website booking made with this phone number, or null when the code does not apply. */
+    public function referrer(?string $ref, string $phone): ?Agent
     {
         $agent = $this->resolve($ref);
-        // No self-referral: the agent's own phone number cannot earn commission.
-        if (! $agent || Agent::phoneKey($agent->phone) === Agent::phoneKey($b->phone)) {
-            return null;
-        }
-        $b->update(['agent_id' => $agent->id, 'agent_rate' => $agent->effectiveRate(), 'source' => 'agent']);
 
-        return $agent;
+        // No self-referral: the agent's own phone number cannot earn commission.
+        return $agent && Agent::phoneKey($agent->phone) !== Agent::phoneKey($phone) ? $agent : null;
     }
 
     /** Staff set or remove the agent of a booking. A paid-out commission cannot move. */

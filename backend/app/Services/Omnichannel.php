@@ -209,6 +209,12 @@ class Omnichannel
         return rtrim($base, '/').$path;
     }
 
+    /** The booking form as linked from a chat channel: the booking number then starts with that channel's letters. */
+    public static function bookingFormUrl(string $channel): string
+    {
+        return self::siteUrl("/booking?ch={$channel}");
+    }
+
     public function render(string $template, Booking $b, array $extra = []): string
     {
         $b->loadMissing('vehicle');

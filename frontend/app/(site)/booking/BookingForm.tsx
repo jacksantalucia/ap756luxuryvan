@@ -9,6 +9,7 @@ import LocationField, { presetLocation, type LocationValue } from '@/components/
 import Van3D from '@/components/Van3D';
 import { checkAgentRef, clearAgentRef, readAgentRef, saveAgentRef } from '@/lib/agentRef';
 import { api, ApiError } from '@/lib/api';
+import { readChannel } from '@/lib/channel';
 import { fallbackFleet } from '@/lib/fleet';
 import { saveTrip, tripHref } from '@/lib/myTrips';
 import { baht, estimate } from '@/lib/pricing';
@@ -237,6 +238,7 @@ export default function BookingForm() {
         passengers,
         note: note.trim() || null,
         agent_ref: agent?.code ?? null,
+        channel: readChannel(),
       });
       // The button stays locked until the payment page opens: a second tap would book twice.
       saveTrip(booking);

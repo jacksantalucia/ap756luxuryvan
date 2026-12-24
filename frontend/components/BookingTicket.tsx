@@ -1,0 +1,60 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { tripHref } from '@/lib/myTrips';
+import { drawTicket, ticketAlt, type TicketBooking } from '@/lib/ticketImage';
+import { IconTicket } from './Icons';
+
+/** The booking as a coach ticket whose QR opens the customer's own link again. */
+export default function BookingTicket({ b }: { b: TicketBooking & { key: string } }) {
+  const [src, setSrc] = useState('');
+  const [failed, setFailed] = useState(false);
+  const file = useRef<File | null>(null);
+
+  // The page reloads the booking while it waits for a payment: draw again only when something on the ticket changed.
+  const shown = JSON.stringify([b.code, b.key, b.customer_name, b.pickup_address, b.dropoff_address, b.pickup_at, b.return_at, b.passengers, b.vehicle.slug, b.vehicle.name]);
+  useEffect(() => {
+    let live = true;
+    drawTicket(b, window.location.origin + tripHref(b))
+      .then((canvas) => {
+        if (!live) return;
+        // A data URL, because chat apps cannot save a blob picture with a long press.
+        setSrc(canvas.toDataURL('image/png'));
+        // Ready before the tap: iPhones open the share sheet only straight from it.
+        canvas.toBlob((blob) => {
+          if (live && blob) file.current = new File([blob], `AP756-${b.code}.png`, { type: 'image/png' });
+        });
+      })
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+
+  if (failed) return null; // the link and the calendar entry still keep the booking
+
+  const save = () => {
+    // On an iPhone a download lands in Files; the share sheet has "Save Image".
+    const apple = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if (apple && file.current && navigator.canShare?.({ files: [file.current] })) {
+      navigator.share({ files: [file.current] }).catch(() => {}); // closed without choosing
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = `AP756-${b.code}.png`;
+    a.click();
+  };
+
+  return (
+    <section className="ticket" aria-label="ตั๋วโดยสารของคุณ">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src ? <img src={src} alt={ticketAlt(b)} className="fade-in" /> : <div className="ticket-wait" aria-hidden="true" />}
+      <button type="button" className="btn g" onClick={save} disabled={!src}><IconTicket size={20} /> บันทึกตั๋ว</button>
+      <p className="mut xs center">
+        <span className="ticket-hold">แตะค้างที่ตั๋วเพื่อบันทึกเป็นรูปก็ได้ · </span>ส่งให้เฉพาะคนที่เดินทางด้วยกัน
+      </p>
+    </section>
+  );
+}

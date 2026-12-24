@@ -193,7 +193,7 @@ class AiTools
         $request = new StoreBookingRequest;
         $data = Validator::make($in, $request->rules(), $request->messages(), $request->attributes())->validate();
 
-        $booking = $this->creator->create($data, ['source' => 'chat', 'conversation_id' => $c->id]);
+        $booking = $this->creator->create($data, ['source' => 'chat', 'conversation_id' => $c->id], $c->channel);
 
         $c->forceFill([
             'booking_id' => $booking->id,
@@ -244,7 +244,7 @@ class AiTools
     {
         $type = $in['type'] ?? '';
         if ($type === 'booking_form') {
-            $this->omni->botReply($this->conversation, 'จองรถตู้ออนไลน์ได้ที่ '.Omnichannel::siteUrl('/booking').' ระบบคำนวณราคาให้อัตโนมัติค่ะ');
+            $this->omni->botReply($this->conversation, 'จองรถตู้ออนไลน์ได้ที่ '.Omnichannel::bookingFormUrl($this->conversation->channel).' ระบบคำนวณราคาให้อัตโนมัติค่ะ');
 
             return ['sent' => true];
         }

@@ -26,9 +26,9 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key'];
 
 const SAMPLE: Record<string, string> = {
-  name: 'สมศรี', code: 'AP8S55LE', vehicle: 'Toyota ALPHARD 40', pickup_at: '5 ธ.ค. 09:00 น.', pickup: 'สนามบินสุวรรณภูมิ', dropoff: 'โรงแรมพัทยา',
+  name: 'สมศรี', code: 'LN8S55LE', vehicle: 'Toyota ALPHARD 40', pickup_at: '5 ธ.ค. 09:00 น.', pickup: 'สนามบินสุวรรณภูมิ', dropoff: 'โรงแรมพัทยา',
   total: '4,100 บาท', paid: '1,230 บาท', outstanding: '2,870 บาท', driver: 'สมชาย (ชาย)', driver_phone: '089-xxx-xxxx', plate: '1กข 1234', reason: 'ลูกค้าเลื่อนเดินทาง',
-  link: 'https://…/booking/AP8S55LE',
+  link: 'https://…/booking/LN8S55LE',
 };
 const preview = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => SAMPLE[k] ?? m);
 
@@ -205,9 +205,12 @@ function ChannelsTab() {
       <p className="sm ink2">
         ปิดช่องทางเพื่อหยุดส่งข้อความและแจ้งเตือนทางช่องทางนั้น การเชื่อมต่อกับแพลตฟอร์มจริง (LINE Messaging API, Meta สำหรับ Messenger / WhatsApp, WeChat, ผู้ให้บริการ SMS) ต้องให้ทีม IT ตั้งค่าคีย์บนเซิร์ฟเวอร์ภายหลัง
       </p>
+      <p className="sm ink2">
+        เลขจอง 2 ตัวแรกบอกช่องทางที่ลูกค้าจอง ให้นำลิงก์ของแต่ละช่องทางไปใส่ในเมนู ปุ่ม หรือโพสต์ของช่องทางนั้น ถ้าลูกค้าเข้าเว็บด้วยลิงก์อื่น ระบบนับเป็นเว็บไซต์ (WB) ส่วนลูกค้าที่มาจากลิงก์แนะนำของ Agent ได้เลข AG เสมอ
+      </p>
       <div className="tbl-wrap">
         <table className="tbl">
-          <thead><tr><th>ช่องทาง</th><th>การเชื่อมต่อ</th><th>ใช้งาน</th></tr></thead>
+          <thead><tr><th>ช่องทาง</th><th>การเชื่อมต่อ</th><th>ใช้งาน</th><th>เลขจอง</th><th>ลิงก์จองของช่องทางนี้</th></tr></thead>
           <tbody>
             {data.channels.map((c) => (
               <tr key={c.key}>
@@ -218,11 +221,24 @@ function ChannelsTab() {
                     <input type="checkbox" checked={c.enabled} disabled={!can('omni.manage') || busy} onChange={() => toggle(c)} /> {c.enabled ? 'เปิด' : 'ปิด'}
                   </label>
                 </td>
+                <td className="sm nowrap"><code>{c.prefix}</code></td>
+                <td className="sm">{c.booking_url ? <CopyLink url={c.booking_url} label={CHANNEL_LABEL[c.key]} /> : <span className="mut">–</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function CopyLink({ url, label }: { url: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard?.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {});
+  return (
+    <div className="ag-link">
+      <input className="inp" style={{ minWidth: 200 }} readOnly value={url} aria-label={`ลิงก์จองจาก ${label}`} onFocus={(e) => e.target.select()} />
+      <button className="btn sm ghost" onClick={copy}>{copied ? 'คัดลอกแล้ว' : 'คัดลอก'}</button>
     </div>
   );
 }

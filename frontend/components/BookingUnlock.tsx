@@ -36,7 +36,7 @@ export default function BookingUnlock({ code: fixed, onOpen }: { code?: string; 
       </div>
       <label className="fld">
         <IconTag size={18} className="fld-ico" />
-        <input aria-label="รหัสการจอง" placeholder="รหัสการจอง เช่น AP12AB34" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={!!fixed} required />
+        <input aria-label="รหัสการจอง" placeholder="รหัสการจอง เช่น WB12AB34" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} readOnly={!!fixed} required />
       </label>
       <label className="fld">
         <IconPhone size={18} className="fld-ico" />

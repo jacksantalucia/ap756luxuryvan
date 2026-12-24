@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreBookingRequest;
 use App\Http\Resources\BookingResource;
 use App\Models\Booking;
+use App\Models\Conversation;
+use App\Services\AgentCommissions;
 use App\Services\BookingCreator;
 use App\Services\Omnichannel;
 use Illuminate\Http\Request;
@@ -24,12 +26,16 @@ class BookingController extends Controller
 
     private const RELATIONS = ['vehicle', 'payments', 'driver'];
 
-    public function store(StoreBookingRequest $request, BookingCreator $creator)
+    public function store(StoreBookingRequest $request, BookingCreator $creator, AgentCommissions $agents)
     {
-        $booking = $creator->create($request->validated(), ['source' => 'web']);
-        if (filled($request->validated('agent_ref'))) {
-            app(\App\Services\AgentCommissions::class)->attach($booking, $request->validated('agent_ref'));
-        }
+        $data = $request->validated();
+        // Known before the booking is made: the number starts with the channel, and the first message to the customer shows it.
+        // An agent goes before a chat channel, because the agent earns commission on it.
+        $agent = $agents->referrer($data['agent_ref'] ?? null, $data['phone']);
+        $channel = in_array($data['channel'] ?? null, Conversation::CHANNELS, true) ? $data['channel'] : 'web';
+        $booking = $agent
+            ? $creator->create($data, ['source' => 'agent', 'agent_id' => $agent->id, 'agent_rate' => $agent->effectiveRate()], 'agent')
+            : $creator->create($data, ['source' => 'web'], $channel);
 
         return (new BookingResource($booking->load(self::RELATIONS)))
             ->response()
