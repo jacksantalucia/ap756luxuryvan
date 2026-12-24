@@ -89,7 +89,7 @@ export default async function Home() {
               </div>
             </div>
             <div className="hn-showcase">
-              <HeroShowcase fleet={fleet} />
+              <HeroShowcase fleet={fleet} arrival="drive" once />
             </div>
           </div>
           <TripBar id="routes" destinations={destinations} vehicleNames={vehicleNames} />

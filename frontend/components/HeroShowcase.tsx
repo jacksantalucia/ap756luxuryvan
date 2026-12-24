@@ -4,19 +4,21 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { baht } from '@/lib/pricing';
 import type { Vehicle } from '@/lib/types';
+import HeroArrival, { type Arrival } from './home-next/HeroArrival';
 import { IconUsers } from './Icons';
 import Van3D from './Van3D';
 
-/** Hero 3D van with a model switcher. */
-export default function HeroShowcase({ fleet }: { fleet: Vehicle[] }) {
+/** Hero 3D van with a model switcher. With `arrival` the first vehicle drives onto the ring when the page opens. */
+export default function HeroShowcase({ fleet, arrival, once }: { fleet: Vehicle[]; arrival?: Arrival; once?: boolean }) {
   const [idx, setIdx] = useState(Math.min(1, fleet.length - 1));
   const v = fleet[idx];
   if (!v) return null;
+  const viewer = <Van3D key={v.slug} slug={v.slug} name={v.name} body={v.body_style} color={v.color} height={300} />;
 
   return (
     <div className="showcase">
       <div className="showcase-ring" aria-hidden="true" />
-      <Van3D key={v.slug} slug={v.slug} name={v.name} body={v.body_style} color={v.color} height={300} />
+      {arrival ? <HeroArrival kind={arrival} slug={v.slug} once={once}>{viewer}</HeroArrival> : viewer}
       <div className="showcase-info card glass">
         <div>
           <div className="mut xs">{v.brand}</div>

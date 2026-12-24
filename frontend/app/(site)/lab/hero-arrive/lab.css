@@ -1,0 +1,9 @@
+.ha-lab {
+  position: fixed; z-index: 60; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 6px; padding: 8px; border-radius: 18px; max-width: calc(100vw - 16px);
+  background: rgba(16, 16, 20, .94); border: 1px solid var(--line-2); box-shadow: 0 16px 40px rgba(0, 0, 0, .6);
+}
+.ha-lab .hn-pill { white-space: nowrap; }
+@media (max-width: 959px) {
+  .ha-lab { bottom: auto; top: calc(var(--nav) + 6px); gap: 4px; padding: 5px; }
+  .ha-lab .hn-pill { padding: 0 9px; font-size: 12px; }
+}

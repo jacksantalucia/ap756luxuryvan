@@ -1,0 +1,43 @@
+/* The hero's vehicle drives onto the ring (HeroArrival.tsx). Only transform and opacity move. */
+.ha { position: relative; }
+/* The viewer waits behind the stand-in. If the script never gets round to it, it shows after 9 s. */
+.ha-wait .pv-stage, .ha-run .pv-stage { opacity: 0; animation: ha-anyway 0s 9s forwards; }
+@keyframes ha-anyway { to { opacity: 1; } }
+.ha .v3-hint, .ha .v3-glow { transition: opacity .7s ease; }
+.ha:not(.ha-done):not(.ha-parked) .v3-hint { opacity: 0; }
+.ha:not(.ha-done):not(.ha-parked) .v3-glow { opacity: .25; }
+
+.ha-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.ha-seat { position: absolute; }
+.ha-car, .ha-sway { position: absolute; inset: 0; transform-origin: 50% 90%; }
+.ha-car { will-change: transform; }
+.ha-body { position: absolute; inset: 0; opacity: 0; will-change: opacity; }
+.ha-body img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; filter: drop-shadow(0 18px 18px rgba(0, 0, 0, .55)); /* as .pv-frame */ }
+.ha-body .ha-shade { filter: brightness(.06); will-change: opacity; }
+.ha-wheel { position: absolute; overflow: hidden; }
+.ha-wheel i { position: absolute; left: 0; top: 0; height: 100%; background-size: 100% 100%; will-change: transform; }
+
+.ha-lamps { position: absolute; inset: 0; opacity: 0; mix-blend-mode: screen; will-change: opacity; }
+.ha-lamp { position: absolute; width: 0; height: 0; scale: var(--s); }
+.ha-lamp::before, .ha-lamp::after { content: ''; position: absolute; translate: -50% -50%; border-radius: 50%; }
+.ha-lamp::before { width: 150px; height: 110px; background: radial-gradient(closest-side, rgba(255, 250, 240, .95), rgba(255, 240, 220, .5) 14%, rgba(255, 214, 190, .16) 42%, transparent); }
+.ha-lamp::after { width: 300px; height: 5px; background: radial-gradient(closest-side, rgba(255, 246, 236, .8), transparent); }
+/* Light on the road ahead of the nose. */
+.ha-beam { position: absolute; right: 58%; top: 62%; width: 84%; height: 44%; opacity: 0; will-change: opacity; background: radial-gradient(closest-side at 62% 50%, rgba(255, 236, 214, .3), rgba(255, 210, 190, .1) 55%, transparent); }
+
+.ha-trail { position: absolute; height: 0; transform-origin: 0 50%; }
+.ha-trail i { position: absolute; left: 0; right: 0; top: -5px; height: 10px; opacity: 0; border-radius: 10px; background: linear-gradient(90deg, transparent, rgba(224, 36, 56, .55) 35%, rgba(255, 90, 104, .95)); filter: blur(3px); }
+
+/* The ring is dark until the car stands on it, then lights up and lets one wave go. */
+.showcase:has(.ha) .showcase-ring { transition: opacity .8s ease; }
+.showcase:has(.ha:not(.ha-done):not(.ha-parked)) .showcase-ring { opacity: .28; }
+.ha-ripple {
+  position: absolute; left: 50%; aspect-ratio: 1; border-radius: 50%; opacity: 0; pointer-events: none;
+  transform: translate(-50%, -50%) rotateX(72deg); border: 2px solid rgba(255, 90, 104, .8); box-shadow: 0 0 50px rgba(224, 36, 56, .6), inset 0 0 40px rgba(224, 36, 56, .4);
+}
+.ha-parked .ha-ripple { animation: ha-ripple 1.2s cubic-bezier(.2, .7, .2, 1); }
+@keyframes ha-ripple { 0% { opacity: 0; transform: translate(-50%, -50%) rotateX(72deg) scale(.82); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(-50%, -50%) rotateX(72deg) scale(1.22); } }
+@media (max-width: 700px) {
+  .ha-lamp::before { width: 96px; height: 70px; }
+  .ha-lamp::after { width: 180px; height: 4px; }
+}
