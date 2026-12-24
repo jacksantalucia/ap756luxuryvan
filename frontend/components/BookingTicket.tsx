@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { tripHref } from '@/lib/myTrips';
 import { drawTicket, ticketAlt, type TicketBooking } from '@/lib/ticketImage';
 import { IconTicket } from './Icons';
 
 /** The booking as a coach ticket whose QR opens the customer's own link again. */
-export default function BookingTicket({ b }: { b: TicketBooking & { key: string } }) {
+export default function BookingTicket({ b, ifFailed = null }: { b: TicketBooking & { key: string }; ifFailed?: ReactNode }) {
   const [src, setSrc] = useState('');
   const [failed, setFailed] = useState(false);
   const file = useRef<File | null>(null);
@@ -32,7 +32,7 @@ export default function BookingTicket({ b }: { b: TicketBooking & { key: string 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
 
-  if (failed) return null; // the link and the calendar entry still keep the booking
+  if (failed) return ifFailed; // the link and the calendar entry still keep the booking
 
   const save = () => {
     // On an iPhone a download lands in Files; the share sheet has "Save Image".

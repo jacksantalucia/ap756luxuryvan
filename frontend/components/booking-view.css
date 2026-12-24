@@ -1,0 +1,70 @@
+/* A customer's booking (BookingView.tsx, TripRoad.tsx). Phones first. */
+.bk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.bk-price h2, .bk-trip h2 { font-size: 17px; font-weight: 600; }
+.bk-side, .bk-rest { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.bk-price, .bk-trip { padding: 18px; }
+.bk-price .btn { margin-top: 14px; }
+.bk-price p { margin-top: 8px; }
+
+/* ---------- status ---------- */
+.bk-status {
+  --tone: var(--ok);
+  position: relative; overflow: hidden; padding: 20px 18px 18px; border-radius: 24px; border: 1px solid rgba(255, 255, 255, .08);
+  background: radial-gradient(120% 90% at 78% 0%, rgba(224, 36, 56, .3), transparent 62%), linear-gradient(160deg, #1c1115, #121115 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.bk-status.tone-live { --tone: var(--red-soft); }
+.bk-status.tone-warn { --tone: var(--warn); }
+.bk-status.tone-bad { --tone: #ff7b86; background: var(--surface); }
+.bk-code { font-size: 13px; color: #cfc4c7; }
+.bk-code b { margin-left: 4px; font-size: 15px; font-weight: 600; letter-spacing: .06em; color: #fff; }
+.bk-status h1 { margin-top: 10px; font-size: clamp(25px, 7.2vw, 34px); font-weight: 600; line-height: 1.25; letter-spacing: -.2px; text-wrap: balance; }
+.bk-status.tone-warn h1, .bk-status.tone-bad h1 { color: var(--tone); }
+.bk-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 4px; font-size: 14px; color: #cfc4c7; }
+
+/* ---------- driver ---------- */
+.bk-driver { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .1); }
+.bk-driver .grow { min-width: 0; }
+.bk-driver small { display: block; font-size: 12px; color: #cfc4c7; }
+.bk-driver b { font-size: 16px; font-weight: 600; }
+.bk-plate { flex: none; padding: 5px 10px; border-radius: 7px; background: #f4f4f6; color: #15151a; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.bk-call { width: 48px; min-height: 48px; padding: 0; flex: none; }
+.bk-call span { display: none; }
+
+/* ---------- trip details ---------- */
+.bk-route { position: relative; display: grid; gap: 16px; margin: 14px 0 0; padding: 0 0 0 24px; list-style: none; }
+.bk-route li { position: relative; }
+.bk-route li::before { content: ''; position: absolute; left: -24px; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--red); }
+.bk-route li + li::before { border-radius: 2px; }
+.bk-route li:first-child::after { content: ''; position: absolute; left: -19px; top: 20px; bottom: -18px; width: 1px; background: var(--red); opacity: .6; }
+.bk-route small { display: block; font-size: 12px; color: var(--muted); }
+.bk-route b { display: block; font-size: 16px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.bk-route a { display: inline-block; padding: 6px 0; }
+.bk-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.bk-facts .wide { grid-column: 1 / -1; }
+.bk-facts dt { font-size: 12px; color: var(--muted); }
+.bk-facts dd { margin: 2px 0 0; font-size: 14.5px; overflow-wrap: anywhere; }
+
+@media (min-width: 600px) and (max-width: 959px) {
+  .bk { max-width: 640px; }
+}
+
+@media (min-width: 960px) {
+  .bk { grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto 1fr auto; gap: 24px 32px; padding-top: 24px; }
+  .bk-status { grid-area: 1 / 1; padding: 32px 36px 30px; border-radius: 28px; }
+  .bk-rest { grid-area: 2 / 1; gap: 24px; }
+  .bk-side { grid-area: 1 / 2 / span 2; }
+  /* On the child: the column is only as tall as the cards beside it, so the ticket stops before the help section. */
+  .bk-side > * { position: sticky; top: 88px; align-self: start; }
+  .bk-help { grid-column: 1 / -1; margin-top: 16px; }
+  .bk-status h1 { font-size: 38px; }
+  .bk-sub { font-size: 16px; }
+  .bk-price h2, .bk-trip h2 { font-size: 19px; }
+  .bk-price, .bk-trip { padding: 26px 28px; }
+  .bk-driver { margin-top: 26px; padding-top: 22px; }
+  .bk-driver b { font-size: 18px; }
+  .bk-plate { font-size: 16px; padding: 6px 14px; }
+  .bk-call { width: auto; padding: 0 22px; }
+  .bk-call span { display: inline; }
+  .bk-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

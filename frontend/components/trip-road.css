@@ -1,0 +1,50 @@
+/* The trip as a road (TripRoad.tsx): the wheels touch the line, the line runs to the card's edges. */
+.road {
+  --car: 128px;
+  /** Space between the road and the card's edge, so the line does not start in mid-air. */
+  --bleed: 18px;
+  --stop: calc((var(--at) + .5) * 100% / var(--n));
+  position: relative; margin-top: 16px;
+}
+
+/* ---------- car ---------- */
+/* flow-root: the box ends at the wheels, so the shadow and the reflection start exactly at the road. */
+.road-car { display: flow-root; position: relative; z-index: 2; width: var(--car); margin-left: clamp(0px, calc(var(--stop) - var(--car) / 2), calc(100% - var(--car))); transition: margin-left 1.4s cubic-bezier(.4, 0, .2, 1); }
+.road-car img { position: relative; display: block; width: 100%; height: auto; }
+/* Light rising from the ground behind the car: a black car needs it to stand out. */
+.road-car::before { content: ''; position: absolute; left: -22%; right: -22%; bottom: 0; height: 125%; background: radial-gradient(50% 100% at 50% 100%, rgba(224, 36, 56, .5), rgba(224, 36, 56, .14) 55%, transparent); }
+/* The shadow under the wheels. */
+.road-car::after { content: ''; position: absolute; left: 3%; right: 3%; bottom: -7px; height: 9px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .9), transparent); }
+.road-car .road-mirror { position: absolute; top: 100%; left: 0; transform: scaleY(-1); opacity: .3; -webkit-mask-image: linear-gradient(to top, #000, transparent 38%); mask-image: linear-gradient(to top, #000, transparent 38%); }
+.road-car.no-photo { --car: 40px; }
+.road-car.no-photo::before { left: -70%; right: -70%; }
+.road-pin { position: relative; display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 50% 50% 50% 0; background: var(--red); transform: rotate(-45deg); }
+.road-pin svg { transform: rotate(45deg); }
+
+/* ---------- road ---------- */
+.road-line { position: relative; z-index: 1; height: 2px; margin: 0 calc(-1 * var(--bleed)); background: rgba(255, 255, 255, .2); }
+/* The floor in front of the car. */
+.road-line::before { content: ''; position: absolute; inset: 2px 0 auto; height: 34px; background: linear-gradient(rgba(255, 255, 255, .07), transparent); }
+.road-line i { position: absolute; left: 0; top: 0; height: 100%; width: calc(var(--bleed) + (100% - 2 * var(--bleed)) * (var(--at) + .5) / var(--n)); overflow: hidden; background: linear-gradient(90deg, rgba(224, 36, 56, .25), var(--red) 45%, var(--red-soft)); box-shadow: 0 0 12px rgba(255, 60, 80, .7); transition: width 1.4s cubic-bezier(.4, 0, .2, 1); }
+.is-moving .road-line i::after { content: ''; position: absolute; top: 0; left: 0; width: 60px; height: 100%; background: linear-gradient(90deg, transparent, #ffd9dc, transparent); animation: road-run 2.2s ease-in infinite; }
+@keyframes road-run { from { transform: translateX(-60px); } to { transform: translateX(640px); } }
+
+/* ---------- stops: marks that hang from the road ---------- */
+.road-stops { position: relative; z-index: 3; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.road-stops li { display: grid; justify-items: center; align-content: start; gap: 7px; text-align: center; font-size: 11.5px; line-height: 1.3; color: var(--muted); }
+.road-stops li::before { content: ''; width: 2px; height: 11px; border-radius: 0 0 2px 2px; background: rgba(255, 255, 255, .28); }
+.road-stops .done { color: var(--text-2); }
+.road-stops .done::before { background: var(--red-soft); }
+.road-stops .now { color: #fff; font-weight: 600; }
+.road-stops .now::before { width: 3px; background: #fff; box-shadow: 0 0 10px 1px rgba(255, 90, 104, .9); }
+.is-live .road-stops .now::before { animation: road-now 1.8s ease-in-out infinite; }
+@keyframes road-now { 50% { box-shadow: 0 0 16px 4px rgba(255, 90, 104, .9); } }
+
+/* In a list. */
+.road.is-small { --car: 92px; --bleed: 16px; margin-top: 2px; }
+
+@media (min-width: 960px) {
+  .road:not(.is-small) { --car: 220px; --bleed: 36px; margin-top: 24px; }
+  .road:not(.is-small) .road-stops li { gap: 9px; font-size: 14px; }
+  .road:not(.is-small) .road-stops li::before { height: 14px; }
+}

@@ -67,9 +67,13 @@ export function ContactGrid() {
 /**
  * Home page contact section: a large call card (the fastest way to book) beside
  * the chat channels as rows in their brand colours, on a soft red glow.
+ * With a booking's `code` it is that booking's help section, and LINE and WhatsApp open with the number already typed.
  */
-export function ContactPanel() {
+export function ContactPanel({ code }: { code?: string }) {
   const c = useContact();
+  const text = code && encodeURIComponent(`สอบถามการจอง ${code}`);
+  const line = text && c.line_id ? `https://line.me/R/oaMessage/${encodeURIComponent(c.line_id.startsWith('@') ? c.line_id : `@${c.line_id}`)}/?${text}` : c.line_url;
+  const whatsapp = text && c.whatsapp ? `${c.whatsapp.split('?')[0]}?text=${text}` : c.whatsapp;
   const [copied, setCopied] = useState(false);
   const copyWechat = async () => {
     if (!c.wechat_id) return;
@@ -83,8 +87,8 @@ export function ContactPanel() {
   };
   const [main, ...others] = c.phones;
   const chats = [
-    c.line_url && { key: 'line', cls: 'c-line', href: c.line_url, icon: <IconLine />, name: 'LINE', sub: c.line_id ?? 'แชทกับเรา', act: 'แชทเลย' },
-    c.whatsapp && { key: 'wa', cls: 'c-wa', href: c.whatsapp, icon: <IconWhatsapp />, name: 'WhatsApp', sub: waLabel(c.whatsapp), act: 'แชทเลย' },
+    line && { key: 'line', cls: 'c-line', href: line, icon: <IconLine />, name: 'LINE', sub: c.line_id ?? 'แชทกับเรา', act: 'แชทเลย' },
+    whatsapp && { key: 'wa', cls: 'c-wa', href: whatsapp, icon: <IconWhatsapp />, name: 'WhatsApp', sub: waLabel(c.whatsapp), act: 'แชทเลย' },
     c.facebook && { key: 'fb', cls: 'c-fb', href: c.facebook, icon: <IconFacebook />, name: 'Facebook', sub: 'AP756 Luxury Van', act: 'เปิดเพจ' },
   ].filter(Boolean) as { key: string; cls: string; href: string; icon: React.ReactNode; name: string; sub: string; act: string }[];
 
@@ -92,8 +96,8 @@ export function ContactPanel() {
     <div className="c2">
       <div className="c2-lead">
         <span className="eyebrow"><i /> ติดต่อเรา</span>
-        <h2>สอบถาม จองรถ<br />ได้ทุกช่องทาง</h2>
-        <p className="mut">ทีมงานพร้อมดูแลตลอด 24 ชั่วโมง ตอบไวภายในไม่กี่นาที</p>
+        {code ? <h2>ต้องการ<br />ความช่วยเหลือ?</h2> : <h2>สอบถาม จองรถ<br />ได้ทุกช่องทาง</h2>}
+        <p className="mut">{code ? <>แจ้งหมายเลขการจอง <b className="c2-code">{code}</b> กับทีมงานได้ทุกช่องทาง ตลอด 24 ชั่วโมง</> : 'ทีมงานพร้อมดูแลตลอด 24 ชั่วโมง ตอบไวภายในไม่กี่นาที'}</p>
         {main && (
           <a href={`tel:${main.tel}`} className="c2-call">
             <span className="c2-call-ico"><IconPhone size={24} /></span>
@@ -111,9 +115,11 @@ export function ContactPanel() {
           {c.email && <a href={`mailto:${c.email}`} className="c2-chip">{c.email}</a>}
           <span className="c2-chip muted"><IconClock size={14} /> เปิดทุกวัน 24/7</span>
         </div>
-        <Link href="/booking" className="btn btn-arrow c2-book">
-          จองรถออนไลน์ <span className="btn-arrow-ico"><IconNext size={18} /></span>
-        </Link>
+        {!code && (
+          <Link href="/booking" className="btn btn-arrow c2-book">
+            จองรถออนไลน์ <span className="btn-arrow-ico"><IconNext size={18} /></span>
+          </Link>
+        )}
       </div>
 
       <div className="c2-list" role="list">

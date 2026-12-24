@@ -162,6 +162,15 @@ const stills: Record<string, string> = {
   'mercedes-benz-sprinter': '/vehicles/mercedes-benz-sprinter/360/thumb.webp',
 };
 
+/** Empty strip under the wheels of the side photos, as a share (%) of their width: lets a car stand on a line. */
+const underWheels: Record<string, number> = { 'toyota-alphard-40': 3.4, 'toyota-alphard-30': 2.2, 'mercedes-benz-sprinter': 6.5 };
+
+/** The vehicle from its right side, nose pointing right. Only for the cars with a full turn of photos. */
+export function sideView(slug: string): (VanPhoto & { under: number }) | null {
+  const photo = slug in underWheels ? vanPhotos[slug]?.find((p) => p.yaw === 270) : undefined;
+  return photo ? { ...photo, under: underWheels[slug] } : null;
+}
+
 /** One still photo of the vehicle (front three-quarter), for lists and charts. */
 export function vehicleThumb(slug: string | null | undefined): string | null {
   if (!slug) return null;
