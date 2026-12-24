@@ -29,8 +29,9 @@ export default function MyBookings() {
                 <Link href={tripHref(t)}>
                   <span className="grow">
                     <b>{new Date(t.pickup_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' })}</b>
+                    {t.status === 'pending_payment' && <> <span className="my-due">รอชำระเงิน</span></>}
                     <small>{t.route}</small>
-                    <small className="mut">{t.code} · {t.vehicle}{t.status === 'pending_payment' && ' · รอชำระเงิน'}</small>
+                    <small className="mut">{t.code} · {t.vehicle}</small>
                   </span>
                   <IconNext size={18} />
                 </Link>
