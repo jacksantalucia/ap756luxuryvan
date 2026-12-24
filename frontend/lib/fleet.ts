@@ -162,14 +162,20 @@ const stills: Record<string, string> = {
   'mercedes-benz-sprinter': '/vehicles/mercedes-benz-sprinter/360/thumb.webp',
 };
 
-/** Empty strip under the wheels of the side photos, as a share (%) of their width: lets a car stand on a line. */
-const underWheels: Record<string, number> = { 'toyota-alphard-40': 3.4, 'toyota-alphard-30': 2.2, 'mercedes-benz-sprinter': 6.5 };
-
-/** The vehicle from its right side, nose pointing right. Only for the cars with a full turn of photos. */
-export function sideView(slug: string): (VanPhoto & { under: number }) | null {
-  const photo = slug in underWheels ? vanPhotos[slug]?.find((p) => p.yaw === 270) : undefined;
-  return photo ? { ...photo, under: underWheels[slug] } : null;
-}
+/**
+ * The vehicle from its right side (nose pointing right), small and cut tight around the car, for the status line on the booking
+ * page (TripRoad.tsx). Made from the 270° view, with the front windows darkened to the tint of the rear ones: at that
+ * size the clear glass, with the studio showing through, looked green. To be made again when that photo changes.
+ * Places are shares of the picture: x of the rear and front wheel, their height, the rim's radius (of the width),
+ * height of the headlight and the tail light.
+ */
+export interface RoadCar { src: string; w: number; h: number; wheels: [number, number]; axle: number; rim: number; head: number; tail: number }
+const roadCars: Record<string, RoadCar> = {
+  'toyota-alphard-40': { src: '/vehicles/toyota-alphard-40/road.webp', w: 440, h: 170, wheels: [0.2055, 0.8111], axle: 0.8119, rim: 0.0553, head: 0.47, tail: 0.35 },
+  'toyota-alphard-30': { src: '/vehicles/toyota-alphard-30/road.webp', w: 440, h: 170, wheels: [0.205, 0.8168], axle: 0.8205, rim: 0.0508, head: 0.48, tail: 0.36 },
+  'mercedes-benz-sprinter': { src: '/vehicles/mercedes-benz-sprinter/road.webp', w: 440, h: 188, wheels: [0.1976, 0.8509], axle: 0.8581, rim: 0.0382, head: 0.61, tail: 0.59 },
+};
+export const roadCar = (slug: string): RoadCar | null => roadCars[slug] ?? null;
 
 /** One still photo of the vehicle (front three-quarter), for lists and charts. */
 export function vehicleThumb(slug: string | null | undefined): string | null {

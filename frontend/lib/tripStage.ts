@@ -8,8 +8,10 @@ export interface TripStage {
   short: string;
   /** live = the driver is on the job right now. */
   tone: 'ok' | 'warn' | 'bad' | 'live';
-  /** Where the car is on the five stops (0 to 4, .5 = on the way to the next one). Null: nothing to follow yet. */
+  /** The stop the trip has reached, or is on the way to (0 to 4). Null: nothing to follow yet. */
   at: number | null;
+  /** The car is driving to that stop right now. */
+  moving: boolean;
   /** Booked, checked by staff, driver at the pickup, on board, arrived. */
   steps: { label: string; state: 'done' | 'now' | 'todo' }[];
 }
@@ -44,14 +46,14 @@ export function tripStage(b: Booking): TripStage {
     boarded ? { label: 'รับแล้ว', state: 'done' } : { label: 'รับขึ้นรถ', state: 'todo' },
     over ? { label: 'ส่งถึงแล้ว', state: 'done' } : boarded ? { label: 'กำลังไปส่ง', state: 'now' } : { label: 'ส่งถึงที่', state: 'todo' },
   ];
-  const stage = (title: string, sub: string, short: string, tone: TripStage['tone'], at: number | null): TripStage => ({ title, sub, short, tone, at, steps });
+  const stage = (title: string, sub: string, short: string, tone: TripStage['tone'], at: number | null, moving = false): TripStage => ({ title, sub, short, tone, at, moving, steps });
 
   if (b.status === 'cancelled') return stage('ยกเลิกแล้ว', 'การจองนี้ถูกยกเลิกแล้ว หากมีข้อสงสัยติดต่อทีมงานได้', 'ยกเลิกแล้ว', 'bad', null);
   if (b.status === 'expired') return stage('หมดเวลาชำระเงิน', 'การจองนี้ไม่ได้ชำระภายในเวลาที่กำหนด', 'หมดเวลาชำระเงิน', 'bad', null);
   if (over) return stage(b.trip_status ? 'ส่งถึงแล้ว' : 'เดินทางเสร็จสิ้น', 'ขอบคุณที่เดินทางกับ AP756', b.trip_status ? 'ส่งถึงแล้ว' : 'เดินทางเสร็จสิ้น', 'ok', 4);
-  if (trip === 'picked_up') return stage('รับแล้ว กำลังเดินทาง', `กำลังไปส่งที่ ${b.dropoff_address}`, 'รับแล้ว กำลังเดินทาง', 'live', 3.5);
+  if (trip === 'picked_up') return stage('รับแล้ว กำลังเดินทาง', `กำลังไปส่งที่ ${b.dropoff_address}`, 'รับแล้ว กำลังเดินทาง', 'live', 4, true);
   if (trip === 'arrived') return stage('คนขับถึงจุดรับแล้ว', `รอคุณอยู่ที่ ${b.pickup_address}`, 'คนขับถึงจุดรับแล้ว', 'live', 2);
-  if (trip === 'started') return stage('คนขับกำลังมารับคุณ', `นัดรับ ${time(b.pickup_at)} น. ที่ ${b.pickup_address}`, 'คนขับกำลังมารับ', 'live', 1.5);
+  if (trip === 'started') return stage('คนขับกำลังมารับคุณ', `นัดรับ ${time(b.pickup_at)} น. ที่ ${b.pickup_address}`, 'คนขับกำลังมารับ', 'live', 2, true);
   if (b.status === 'pending_payment') return stage('รอชำระเงิน', b.pay_by ? `กรุณาชำระภายใน ${day(b.pay_by)} ${time(b.pay_by)} น.` : 'ชำระเงินเพื่อให้ทีมงานเริ่มจัดรถ', 'รอชำระเงิน', 'warn', null);
 
   const pickup = `นัดรับ ${day(b.pickup_at)} ${time(b.pickup_at)} น.`;
@@ -60,5 +62,5 @@ export function tripStage(b: Booking): TripStage {
   const paid = b.status === 'paid' ? 'ชำระเงินครบแล้ว' : 'ชำระมัดจำแล้ว';
   return checked
     ? stage(paid, `${pickup} · กำลังจัดคนขับให้`, 'กำลังจัดคนขับ', 'ok', 1)
-    : stage(paid, 'ได้รับการจองแล้ว รอทีมงานยืนยัน', 'รอทีมงานยืนยัน', 'ok', 0);
+    : stage(paid, 'ได้รับการจองแล้ว รอทีมงานยืนยัน', 'รอทีมงานยืนยัน', 'ok', 1);
 }
