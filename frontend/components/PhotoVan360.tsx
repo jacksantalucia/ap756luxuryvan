@@ -106,7 +106,8 @@ export default function PhotoVan360({
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    // A moment without a size (the page or a part around the viewer hidden) keeps the last one, and so the photos.
+    const ro = new ResizeObserver(([e]) => setWidth((w) => e.contentRect.width || w));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -118,6 +119,11 @@ export default function PhotoVan360({
   const scale = width ? Math.min((height * 0.9) / maxH, (width * 0.96) / maxW) : 0;
 
   const apply = () => {
+    if (staticOnly) {
+      const img = imgRefs.current[0];
+      if (img) img.style.opacity = '1';
+      return;
+    }
     const a = norm(yaw.current);
     // The car first appears at its opening angle, not at whichever photo happens to arrive first.
     const opening = visibleFrames.findIndex((f) => f.yaw === a);
@@ -294,13 +300,25 @@ export default function PhotoVan360({
               ref={(el) => {
                 imgRefs.current[i] = el;
               }}
+              // A still loads the copy nearest to the size it is drawn in.
+              sizes={staticOnly ? `${Math.round(f.w * scale)}px` : undefined}
+              srcSet={staticOnly ? f.srcSet : undefined}
               src={f.src}
               alt=""
               draggable={false}
               decoding="async"
               fetchPriority={f.yaw === norm(initialYaw) ? 'high' : 'auto'}
               className="pv-frame"
-              style={{
+              // A still sits on whole pixels without a transform, so the photo is not smeared across two.
+              style={staticOnly ? {
+                width: Math.round(f.w * scale),
+                height: Math.round(f.h * scale),
+                left: Math.round((width - Math.round(f.w * scale)) / 2),
+                bottom: Math.round(height * 0.07),
+                opacity: 0,
+                transform: f.mirror ? 'scaleX(-1)' : undefined,
+                willChange: 'auto',
+              } : {
                 width: f.w * scale,
                 height: f.h * scale,
                 opacity: 0,

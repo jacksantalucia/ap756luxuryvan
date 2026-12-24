@@ -81,6 +81,8 @@ export interface VanPhoto {
   src: string; yaw: number; w: number; h: number; mirror?: boolean;
   /** Generated in-between view: shown while turning, never rested on. */
   tween?: boolean;
+  /** Copies in other sizes, for a viewer that shows only this view (cards). */
+  srcSet?: string;
 }
 
 /**
@@ -123,12 +125,28 @@ const sprinterView = (n: number) => `/vehicles/mercedes-benz-sprinter/360/v${Str
 const turn32 = (src: (i: number) => string, view: { w: number; h: number }): VanPhoto[] =>
   Array.from({ length: 32 }, (_, i) => ({ src: src(i), yaw: i * 11.25, ...view }));
 
+/**
+ * The 45° view is also saved in card sizes (/vehicles/<slug>/card/<width>.webp), each scaled down cleanly and sharpened
+ * a little: left to shrink the full photo to a quarter, browsers draw it soft. Made from the photo itself, so they
+ * have to be made again when it changes.
+ */
+const withCards = (slug: string, photos: VanPhoto[], widths: number[], full?: number): VanPhoto[] =>
+  photos.map((p) => (p.yaw !== 45 ? p : {
+    ...p,
+    srcSet: [...widths.map((w) => `/vehicles/${slug}/card/${w}.webp ${w}w`), ...(full ? [`${p.src} ${full}w`] : [])].join(', '),
+  }));
+const CARD_WIDTHS = [320, 480, 640, 800, 960];
+
 export const vanPhotos: Record<string, VanPhoto[]> = {
-  'toyota-alphard-40': turn32((i) => alphard40View(i * 3), ALPHARD_40_VIEW),
-  'toyota-alphard-30': turn32(alphard30View, ALPHARD_30_VIEW),
-  'mercedes-benz-sprinter': turn32(sprinterView, SPRINTER_VIEW),
+  'toyota-alphard-40': withCards('toyota-alphard-40', turn32((i) => alphard40View(i * 3), ALPHARD_40_VIEW), CARD_WIDTHS, 1290),
+  'toyota-alphard-30': withCards('toyota-alphard-30', turn32(alphard30View, ALPHARD_30_VIEW), CARD_WIDTHS, 1252),
+  'mercedes-benz-sprinter': withCards('mercedes-benz-sprinter', turn32(sprinterView, SPRINTER_VIEW), CARD_WIDTHS, 1090),
   // One front three-quarter photo only, shown still.
-  'mercedes-benz-e-class-saloon': [front34('/vehicles/mercedes-benz-e-class-saloon/front34.png', 1000, 379)],
+  'mercedes-benz-e-class-saloon': withCards(
+    'mercedes-benz-e-class-saloon',
+    [front34('/vehicles/mercedes-benz-e-class-saloon/front34.png', 1000, 379)],
+    [320, 480, 640, 800, 1000],
+  ),
 };
 
 /**

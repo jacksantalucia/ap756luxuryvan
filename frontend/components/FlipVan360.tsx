@@ -101,7 +101,8 @@ export default function FlipVan360({
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    // A moment without a size (the page or a part around the viewer hidden) keeps the last one, and so the photos.
+    const ro = new ResizeObserver(([e]) => setWidth((w) => e.contentRect.width || w));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -118,10 +119,11 @@ export default function FlipVan360({
     if (shown.current < 0 && !loaded.current.has(opening)) return;
     const next = nearest(views, norm(angle.current), (i) => loaded.current.has(i));
     const img = imgRefs.current[next];
-    if (next === shown.current || !img) return;
+    // Asked of the element itself: one that was drawn anew starts hidden, even if its view is the one on show.
+    if (!img || (next === shown.current && img.style.visibility === 'visible')) return;
     img.style.visibility = 'visible';
     const prev = imgRefs.current[shown.current];
-    if (prev) prev.style.visibility = 'hidden';
+    if (prev && prev !== img) prev.style.visibility = 'hidden';
     shown.current = next;
   };
 
@@ -212,9 +214,10 @@ export default function FlipVan360({
   const onLoad = (i: number, img: HTMLImageElement) => {
     // Unpacked ahead of time, so showing it later does not stutter.
     const ready = () => {
-      if (loaded.current.has(i)) return;
-      loaded.current.add(i);
-      countFirst(i);
+      if (!loaded.current.has(i)) {
+        loaded.current.add(i);
+        countFirst(i);
+      }
       show();
     };
     img.decode().then(ready, ready);
@@ -245,6 +248,9 @@ export default function FlipVan360({
               ref={(el) => {
                 imgRefs.current[i] = el;
               }}
+              // A card loads the copy nearest to the size it is drawn in.
+              sizes={interactive ? undefined : `${Math.round(f.w * scale)}px`}
+              srcSet={interactive ? undefined : f.srcSet}
               src={f.src}
               alt=""
               draggable={false}
@@ -252,7 +258,15 @@ export default function FlipVan360({
               fetchPriority={i === opening ? 'high' : 'auto'}
               className="pv-frame"
               // Hidden views are not painted at all; only one view is ever visible.
-              style={{ width: f.w * scale, height: f.h * scale, transform: 'translateX(-50%)', visibility: 'hidden', willChange: 'auto' }}
+              // Whole pixels and no transform, so the photo is not smeared across two.
+              style={{
+                width: Math.round(f.w * scale),
+                height: Math.round(f.h * scale),
+                left: Math.round((width - Math.round(f.w * scale)) / 2),
+                bottom: Math.round(height * 0.07),
+                visibility: 'hidden',
+                willChange: 'auto',
+              }}
               onLoad={(e) => onLoad(i, e.currentTarget)}
               onError={() => countFirst(i)}
             />
