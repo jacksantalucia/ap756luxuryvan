@@ -1,3 +1,4 @@
+import { pageLang } from './i18n/config';
 import type { Booking, LatLng, Quote, RentalType, ServiceType, Vehicle } from './types';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api';
@@ -8,15 +9,21 @@ export class ApiError extends Error {
   }
 }
 
+/** The API writes its messages in the page's language when it is told which one; without it, Thai. */
+export function apiUrl(path: string): string {
+  const lang = pageLang();
+  return lang === 'th' ? `${API_URL}${path}` : `${API_URL}${path}${path.includes('?') ? '&' : '?'}lang=${lang}`;
+}
+
 /** Browser calls to the API. Server pages read through lib/serverData.ts instead. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(apiUrl(path), {
     ...init,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new ApiError(body.message ?? 'เกิดข้อผิดพลาด กรุณาลองใหม่', res.status, body.errors ?? {});
+    throw new ApiError(body.message ?? '', res.status, body.errors ?? {}); // without a message the page uses its own words
   }
   return body as T;
 }

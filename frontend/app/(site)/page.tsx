@@ -11,6 +11,8 @@ import { IconCard, IconNext, IconQr } from '@/components/Icons';
 import PromoTickets from '@/components/promo/PromoTickets';
 import TripStrip from '@/components/TripStrip';
 import VehicleCard from '@/components/VehicleCard';
+import { getI18n } from '@/lib/i18n/server';
+import { fill, withVip } from '@/lib/i18n/text';
 import { getFleet, getSiteContent } from '@/lib/serverData';
 import { readPromo } from '@/lib/promo';
 import { destinationsFrom } from '@/lib/routes';
@@ -19,7 +21,8 @@ import { safeHref } from '@/lib/siteContent';
 import './home.css';
 
 export default async function Home() {
-  const [fleet, content] = await Promise.all([getFleet(), getSiteContent()]);
+  const { lang, t: { home: t, meta, price } } = getI18n();
+  const [fleet, content] = await Promise.all([getFleet(lang), getSiteContent(lang)]);
   const phone = content.contact.phones[0] ?? site.phones[0];
   const hero = content.hero;
   const destinations = destinationsFrom(content.thai_journey.scenes);
@@ -61,33 +64,22 @@ export default async function Home() {
               <span className="eyebrow">
                 <i /> {hero.eyebrow || 'VIP VAN WITH CHAUFFEUR'}
               </span>
-              {hero.title && hero.title !== 'เช่ารถตู้ VIP พร้อมคนขับ' ? (
-                <h1>
-                  {hero.title.split(/(VIP)/).map((part, i) => (part === 'VIP' ? <span key={i} className="hn-vip">VIP</span> : part))}
-                </h1>
-              ) : (
-                <h1>
-                  เช่ารถตู้ <span className="hn-vip">VIP</span>
-                  <br />
-                  พร้อมคนขับ
-                </h1>
-              )}
-              <p className="hero-sub">
-                {hero.subtitle || 'รับส่งสนามบิน งานธุรกิจ และทริปส่วนตัว รถสะอาด ดูแลดี คนขับสุภาพ ขับขี่ปลอดภัย ราคาเป็นมิตร'}
-              </p>
+              {/* the default headline is shown with its line break */}
+              <h1>{withVip(hero.title && hero.title !== t.heroTitle.replace('\n', ' ') ? hero.title : t.heroTitle, 'hn-vip')}</h1>
+              <p className="hero-sub">{hero.subtitle || t.heroSub}</p>
               <div className="hero-cta">
                 <Link href="/booking" className="btn btn-arrow">
-                  จองรถตู้ตอนนี้
+                  {t.book}
                   <span className="btn-arrow-ico"><IconNext size={20} /></span>
                 </Link>
                 <a href={`tel:${phone.tel}`} className="btn g">
-                  โทร {phone.label}
+                  {fill(t.call, { phone: phone.label })}
                 </a>
               </div>
               <div className="hero-stats">
-                <div><b>{fleet.length}</b><span>รุ่นรถ VIP</span></div>
-                <div><b>24/7</b><span>บริการตลอดวัน</span></div>
-                <div><b>4.9★</b><span>รีวิวลูกค้า</span></div>
+                <div><b>{fleet.length}</b><span>{t.statModels}</span></div>
+                <div><b>24/7</b><span>{t.statService}</span></div>
+                <div><b>4.9★</b><span>{t.statReviews}</span></div>
               </div>
             </div>
             <div className="hn-showcase">
@@ -101,16 +93,17 @@ export default async function Home() {
       {/* SERVICES: three service cards, then the standards panel */}
       <Services fromPrice={fromPrice} />
 
-      <ThaiClassic stops={content.thai_journey.scenes} />
+      {/* Its marker is placed under the names of the provinces, so another language starts it afresh. */}
+      <ThaiClassic key={lang} stops={content.thai_journey.scenes} />
 
       {/* FLEET */}
       <section id="fleet" className="section container hn-fleet">
         <div className="sec-head row">
           <div>
-            <span className="eyebrow"><i /> รถของเรา</span>
-            <h2>เลือกรถตู้ VIP ที่ใช่</h2>
+            <span className="eyebrow"><i /> {t.fleet}</span>
+            <h2>{t.fleetTitle}</h2>
           </div>
-          <Link href="/booking" className="rd small">จองเลย →</Link>
+          <Link href="/booking" className="rd small">{t.bookNow}</Link>
         </div>
         <div className="grid-fleet">
           {fleet.map((v, i) => (
@@ -122,16 +115,16 @@ export default async function Home() {
       {/* HOW */}
       <section className="section container hn-how">
         <div className="sec-head">
-          <span className="eyebrow"><i /> จองง่ายใน 3 ขั้นตอน</span>
-          <h2>จองออนไลน์ รู้ราคาทันที</h2>
+          <span className="eyebrow"><i /> {t.how}</span>
+          <h2>{t.howTitle}</h2>
         </div>
         <ol className="steps">
-          <li><b>1</b><div><h3>กรอกเส้นทางและเวลา</h3><p className="mut small">พิมพ์ที่อยู่ หรือวางลิงก์ปักหมุดจาก Google Maps</p></div></li>
-          <li><b>2</b><div><h3>เลือกรถ ดูราคาอัตโนมัติ</h3><p className="mut small">ระบบคำนวณราคาตามระยะทาง เวลา และรุ่นรถ</p></div></li>
-          <li><b>3</b><div><h3>ชำระเงินออนไลน์</h3><p className="mut small">ThaiQR พร้อมเพย์ หรือบัตรเครดิต/เดบิต ปลอดภัย</p></div></li>
+          <li><b>1</b><div><h3>{t.step1}</h3><p className="mut small">{t.step1Text}</p></div></li>
+          <li><b>2</b><div><h3>{t.step2}</h3><p className="mut small">{t.step2Text}</p></div></li>
+          <li><b>3</b><div><h3>{t.step3}</h3><p className="mut small">{t.step3Text}</p></div></li>
         </ol>
         <div className="paybar card">
-          <span className="mut small">รองรับการชำระเงิน</span>
+          <span className="mut small">{t.accepts}</span>
           <div className="paybar-items">
             <span className="paychip"><IconQr size={18} /> ThaiQR PromptPay</span>
             <span className="paychip"><IconCard size={18} /> Visa / Mastercard / JCB</span>
@@ -146,8 +139,8 @@ export default async function Home() {
       {content.faqs.length > 0 && (
         <section id="faq" className="section container">
           <div className="sec-head">
-            <span className="eyebrow"><i /> คำถามที่พบบ่อย</span>
-            <h2>มีคำถาม? เรามีคำตอบ</h2>
+            <span className="eyebrow"><i /> {t.faq}</span>
+            <h2>{t.faqTitle}</h2>
           </div>
           <div className="faq">
             {content.faqs.map((f) => (
@@ -168,12 +161,12 @@ export default async function Home() {
       <HnMotion />
 
       <footer className="footer container">
-        <nav className="footer-links" aria-label="ลิงก์ท้ายเว็บ">
-          <Link href="/booking">จองรถตู้</Link>
-          <Link href="/agent">ร่วมเป็น Agent</Link>
+        <nav className="footer-links" aria-label={t.footer}>
+          <Link href="/booking">{t.footerBook}</Link>
+          <Link href="/agent">{t.footerAgent}</Link>
         </nav>
         <div className="mut xs">
-          © {new Date().getFullYear()} {site.name} · {site.tagline}
+          © {new Date().getFullYear()} {site.name} · {meta.tagline}
         </div>
       </footer>
     </div>

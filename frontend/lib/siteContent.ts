@@ -1,3 +1,4 @@
+import type { Translations } from './i18n/content';
 import { DEFAULT_STOPS, type JourneyStop } from './journey';
 import { site } from './site';
 
@@ -17,10 +18,14 @@ export interface CmsEntry {
   body: string | null;
   link_url: string | null;
   image_url: string | null;
+  translations?: Translations<Pick<CmsEntry, 'title' | 'body'>>;
+  /** Promotions in another language: the Thai text, which may name the vehicle when the translation does not (lib/promo.ts). */
+  thai?: string;
 }
+export interface HeroText { eyebrow: string | null; title: string | null; subtitle: string | null; translations?: Translations<HeroText> }
 export interface SiteContent {
   contact: SiteContact;
-  hero: { eyebrow: string | null; title: string | null; subtitle: string | null };
+  hero: HeroText;
   announcements: CmsEntry[];
   promotions: CmsEntry[];
   faqs: CmsEntry[];

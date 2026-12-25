@@ -1,5 +1,7 @@
 // Homepage Thai Journey band: one scene per province. Text, order and on/off come from the CMS
 // (setting "thai_journey"); the painted art lives in components/home/ThaiJourney.tsx, keyed by `key`.
+import type { Translations } from './i18n/content';
+
 export interface JourneyStop {
   key: string;
   city: string;
@@ -8,6 +10,7 @@ export interface JourneyStop {
   title: string;
   desc: string | null;
   perks: string[];
+  translations?: Translations<Omit<JourneyStop, 'key' | 'translations'>>;
 }
 
 /** Built-in text, used when the site API is unreachable (the CMS defaults match it). */

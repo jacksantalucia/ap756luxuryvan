@@ -137,7 +137,7 @@ class Booking extends Model
     public static function openedBy(string $code, ?string $key): self
     {
         $b = static::where('code', $code)->first();
-        abort_unless($b && $b->access_key && hash_equals($b->access_key, (string) $key), 403, 'กรุณายืนยันด้วยรหัสการจองและเบอร์โทร');
+        abort_unless($b && $b->access_key && hash_equals($b->access_key, (string) $key), 403, __('กรุณายืนยันด้วยรหัสการจองและเบอร์โทร'));
 
         return $b;
     }

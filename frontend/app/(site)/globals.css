@@ -39,6 +39,8 @@ body {
 }
 h1, h2, h3, p { margin: 0; }
 a { color: inherit; text-decoration: none; }
+/* Prompt has no Chinese letters: the visitor's own system font draws them, so nothing more is downloaded. */
+:lang(zh) body { font-family: var(--font-prompt), 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', system-ui, sans-serif; }
 button, input, textarea, select { font-family: inherit; font-size: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
@@ -148,18 +150,38 @@ button.chip:hover { border-color: #444450; }
 .hn-menu.lit::after { opacity: 1; }
 /* The site's own .btn; only its place is set here. */
 .hn-nav-book { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 20px; }
+.hn-nav-book .btn { white-space: nowrap; }
 .hn-nav-mine { font-size: 14px; color: #cfc4c7; white-space: nowrap; transition: color .2s; }
 .hn-nav-mine:hover, .hn-nav-mine[aria-current] { color: #fff; }
+/* Language choice (components/LangSwitch.tsx): the same tail-light streak marks the one in use. */
+.lang { display: flex; }
+.lang button { min-width: 38px; height: 44px; padding: 0 8px; border: 0; background: none; font-size: 13px; line-height: 1; color: #a99da0; white-space: nowrap; transition: color .2s; }
+.lang button:hover, .lang button[aria-pressed='true'] { color: #fff; }
+.lang span { position: relative; display: inline-block; }
+.lang span::after {
+  content: ''; position: absolute; left: -2px; right: -2px; bottom: -8px; height: 2px; border-radius: 2px; opacity: 0; transform: scaleX(.3); transform-origin: right;
+  background: linear-gradient(90deg, rgba(224, 36, 56, 0), var(--red) 55%, #ffd5d0); box-shadow: 0 0 10px rgba(255, 60, 76, .55); transition: opacity .2s, transform .3s cubic-bezier(.2, .8, .2, 1);
+}
+.lang button[aria-pressed='true'] span::after { opacity: 1; transform: none; }
+.hn-nav .lang :focus-visible, .hn-nav .lang button:focus-visible { outline-offset: -4px; }
 @media (min-width: 960px) { .hn-menu { display: flex; } }
+@media (min-width: 960px) and (max-width: 1139px) {
+  .hn-nav-in { gap: 16px; }
+  .hn-menu { gap: 24px; }
+  .hn-nav-book { gap: 14px; }
+  .hn-logo span { display: none; }
+}
 @media (max-width: 959px) {
   :root { --nav: 68px; }
   .hn-nav-in { gap: 8px; }
-  .hn-nav .hn-nav-book { display: none; }
+  .hn-nav .hn-nav-book > a { display: none; } /* these two are in the tab bar */
+  .lang { margin-right: -8px; }
   .hn-nav-in { height: 68px; }
   .hn-nav.solid .hn-nav-in { height: 56px; }
   .hn-logo b { font-size: 22px; }
   .hn-logo span { font-size: 10px; margin-left: 10px; padding-left: 11px; letter-spacing: .13em; }
 }
+@media (max-width: 349px) { .hn-logo span { display: none; } }
 
 .tabbar {
   position: fixed; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 50; height: var(--tab-h);

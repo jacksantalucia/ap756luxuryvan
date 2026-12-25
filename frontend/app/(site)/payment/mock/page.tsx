@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
+import { useI18n } from '@/lib/i18n/client';
 import { baht } from '@/lib/pricing';
 
 /** Read the way the browser will read it: "/\\other.com" looks like one of our paths but opens another site. */
@@ -19,6 +20,7 @@ function sameSite(url: string, origin: string): boolean {
  * Beam credentials (mock mode). No money moves.
  */
 function MockCheckout() {
+  const { t: { pay: t }, problem } = useI18n();
   const q = useSearchParams();
   const paymentId = q.get('payment') ?? '';
   const method = q.get('method') ?? 'qr_promptpay';
@@ -44,19 +46,19 @@ function MockCheckout() {
       await api.mockComplete(paymentId);
       window.location.href = safeReturn;
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'ผิดพลาด');
+      setErr(problem(e, t.mockFailed));
       setBusy(false);
     }
   };
 
   return (
     <div className="container page-pad col gap-14 mock">
-      <div className="alert warn">โหมดทดสอบ ยังไม่ได้เชื่อมต่อระบบรับชำระเงิน จึงไม่มีการตัดเงินจริง</div>
+      <div className="alert warn">{t.mock}</div>
       <div className="card pad center-col">
-        <div className="mut xs">ยอดชำระ</div>
+        <div className="mut xs">{t.amount}</div>
         <div className="big">{baht(amount)}</div>
         {method === 'qr_promptpay' ? (
-          <div className="qr-box" aria-label="QR พร้อมเพย์ (จำลอง)">
+          <div className="qr-box" aria-label={t.mockQr}>
             {cells.map((on, i) => {
               const x = i % 21;
               const y = Math.floor(i / 21);
@@ -72,8 +74,8 @@ function MockCheckout() {
           </div>
         )}
         {err && <p className="err">{err}</p>}
-        <button type="button" className="btn" onClick={complete} disabled={busy}>{busy ? 'กำลังดำเนินการ…' : 'จำลองการชำระเงินสำเร็จ'}</button>
-        <a href={safeReturn} className="mut xs">ยกเลิก กลับไปหน้าการจอง</a>
+        <button type="button" className="btn" onClick={complete} disabled={busy}>{busy ? t.working : t.mockPay}</button>
+        <a href={safeReturn} className="mut xs">{t.mockBack}</a>
       </div>
     </div>
   );

@@ -6,6 +6,9 @@ import { ContactFab } from '@/components/ContactLinks';
 import Header from '@/components/Header';
 import { TabBar } from '@/components/Nav';
 import { SiteProvider } from '@/components/SiteContext';
+import { I18nProvider } from '@/lib/i18n/client';
+import { LANG_INFO } from '@/lib/i18n/config';
+import { clientText, getI18n } from '@/lib/i18n/server';
 import { site } from '@/lib/site';
 import { getSiteContent } from '@/lib/serverData';
 import './globals.css';
@@ -20,12 +23,15 @@ const prompt = Prompt({
 // Wide badge lettering for "VIP" in the homepage headline.
 const krona = Krona_One({ subsets: ['latin'], weight: '400', display: 'swap', variable: '--font-krona' });
 
-export const metadata: Metadata = {
-  title: { default: `${site.name} | ${site.tagline}`, template: `%s | ${site.name}` },
-  description: site.description,
-  icons: { icon: '/favicon.svg' },
-  openGraph: { title: site.name, description: site.description, locale: 'th_TH', type: 'website' },
-};
+export function generateMetadata(): Metadata {
+  const { lang, t } = getI18n();
+  return {
+    title: { default: `${site.name} | ${t.meta.tagline}`, template: `%s | ${site.name}` },
+    description: t.meta.description,
+    icons: { icon: '/favicon.svg' },
+    openGraph: { title: site.name, description: t.meta.description, locale: LANG_INFO[lang].og, type: 'website' },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: '#0d0d10',
@@ -35,18 +41,21 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const content = await getSiteContent();
+  const { lang, t } = getI18n();
+  const content = await getSiteContent(lang);
   return (
-    <html lang="th" className={`${prompt.variable} ${krona.variable}`}>
+    <html lang={LANG_INFO[lang].html} className={`${prompt.variable} ${krona.variable}`}>
       <body>
-        <SiteProvider contact={content.contact}>
-          <NavTracker />
-          <AgentRefCapture />
-          <Header />
-          <main className="main">{children}</main>
-          <ContactFab />
-          <TabBar />
-        </SiteProvider>
+        <I18nProvider lang={lang} t={clientText(t)}>
+          <SiteProvider contact={content.contact}>
+            <NavTracker />
+            <AgentRefCapture />
+            <Header />
+            <main className="main">{children}</main>
+            <ContactFab />
+            <TabBar />
+          </SiteProvider>
+        </I18nProvider>
       </body>
     </html>
   );

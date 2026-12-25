@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PHOTO_BOX, type VanPhoto } from '@/lib/fleet';
+import { useViewerText } from '@/lib/i18n/client';
+import { fill } from '@/lib/i18n/text';
 
 /**
  * 360° viewer built from a few real photos of the vehicle.
@@ -52,6 +54,7 @@ export default function PhotoVan360({
   initialYaw?: number;
   hint?: boolean;
 }) {
+  const words = useViewerText();
   // Add mirrored views for the other side of the vehicle, unless that side was photographed too.
   const frames = useMemo<Frame[]>(() => {
     const list: Frame[] = photos.map((p) => ({ ...p, mirror: !!p.mirror }));
@@ -286,7 +289,7 @@ export default function PhotoVan360({
       onPointerUp={onUp}
       onPointerCancel={onUp}
       role="img"
-      aria-label={interactive ? `${alt} ภาพ 360° ลากเพื่อหมุนดูรอบคัน` : alt}
+      aria-label={interactive ? fill(words.photo, { name: alt }) : alt}
     >
       <div className="v3-glow" />
       <div className="pv-floor" />
@@ -335,7 +338,7 @@ export default function PhotoVan360({
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5" />
           </svg>
-          ลากเพื่อหมุนชมรอบคัน 360°
+          {words.drag}
         </div>
       )}
     </div>

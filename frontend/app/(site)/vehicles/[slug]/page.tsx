@@ -5,27 +5,21 @@ import BackButton from '@/components/BackButton';
 import { IconBag, IconCheck, IconNext, IconPhone, IconStar, IconUsers } from '@/components/Icons';
 import SeatMap3D from '@/components/SeatMap3D';
 import Van3D from '@/components/Van3D';
-import { getFleet, getSiteContent, getVehicle } from '@/lib/serverData';
+import { getI18n } from '@/lib/i18n/server';
+import { fill } from '@/lib/i18n/text';
+import { getSiteContent, getVehicle } from '@/lib/serverData';
 import { baht } from '@/lib/pricing';
 import { site } from '@/lib/site';
 
-// Vehicles added in the CMS after the build are rendered on first visit;
-// content and prices refresh every 60 seconds.
-export const dynamicParams = true;
-export const revalidate = 60;
-
-export async function generateStaticParams() {
-  const fleet = await getFleet();
-  return fleet.map((v) => ({ slug: v.slug }));
-}
-
+// Rendered per visit, because the language is in a cookie. The data behind it is kept for 60 seconds (lib/serverData.ts).
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const v = await getVehicle(params.slug);
+  const v = await getVehicle(params.slug, getI18n().lang);
   return v ? { title: v.name, description: v.tagline ?? undefined } : {};
 }
 
 export default async function VehiclePage({ params }: { params: { slug: string } }) {
-  const [v, content] = await Promise.all([getVehicle(params.slug), getSiteContent()]);
+  const { lang, t: { vehicle: t } } = getI18n();
+  const [v, content] = await Promise.all([getVehicle(params.slug, lang), getSiteContent(lang)]);
   if (!v) notFound();
   const phone = content.contact.phones[0] ?? site.phones[0];
 
@@ -59,24 +53,24 @@ export default async function VehiclePage({ params }: { params: { slug: string }
               <p className="mut vd-desc">{v.description}</p>
 
               <div className="spec-grid">
-                <div className="spec"><span className="mut">รุ่น</span><b className="rd">VIP</b></div>
-                <div className="spec"><span className="mut"><IconUsers size={14} /> ที่นั่ง</span><b className="rd">{v.seats} คน</b></div>
-                <div className="spec"><span className="mut">เกียร์</span><b className="rd">อัตโนมัติ</b></div>
-                <div className="spec"><span className="mut"><IconBag size={14} /> กระเป๋า</span><b className="rd">{v.luggage} ใบ</b></div>
+                <div className="spec"><span className="mut">{t.class}</span><b className="rd">VIP</b></div>
+                <div className="spec"><span className="mut"><IconUsers size={14} /> {t.seatsLabel}</span><b className="rd">{fill(t.seatsValue, { n: v.seats })}</b></div>
+                <div className="spec"><span className="mut">{t.gearbox}</span><b className="rd">{t.automatic}</b></div>
+                <div className="spec"><span className="mut"><IconBag size={14} /> {t.luggage}</span><b className="rd">{fill(t.luggageValue, { n: v.luggage })}</b></div>
               </div>
 
-              <h2 className="vd-h2">ลูกเล่นและสิ่งอำนวยความสะดวก</h2>
+              <h2 className="vd-h2">{t.amenities}</h2>
               <div className="chips">
                 {v.amenities.map((a) => (
                   <span key={a} className="chip"><IconCheck size={14} /> {a}</span>
                 ))}
               </div>
 
-              <h2 className="vd-h2">อัตราค่าบริการ</h2>
+              <h2 className="vd-h2">{t.rates}</h2>
               <div className="rate-grid">
-                <div className="card rate"><span className="mut xs">เที่ยวเดียว (รวม {p.included_km} กม.)</span><b>{baht(p.base_fare)}</b><span className="mut xs">+{baht(p.price_per_km)}/กม. ต่อไป</span></div>
-                <div className="card rate"><span className="mut xs">เหมาชั่วโมง (ขั้นต่ำ {p.min_hours} ชม.)</span><b>{baht(p.hourly_rate)}</b><span className="mut xs">ต่อชั่วโมง</span></div>
-                <div className="card rate"><span className="mut xs">เหมารายวัน (10 ชม.)</span><b>{baht(p.daily_rate)}</b><span className="mut xs">ต่อวัน รวมน้ำมัน</span></div>
+                <div className="card rate"><span className="mut xs">{fill(t.transfer, { n: p.included_km })}</span><b>{baht(p.base_fare)}</b><span className="mut xs">{fill(t.transferExtra, { price: baht(p.price_per_km) })}</span></div>
+                <div className="card rate"><span className="mut xs">{fill(t.hourly, { n: p.min_hours })}</span><b>{baht(p.hourly_rate)}</b><span className="mut xs">{t.perHour}</span></div>
+                <div className="card rate"><span className="mut xs">{t.daily}</span><b>{baht(p.daily_rate)}</b><span className="mut xs">{t.perDay}</span></div>
               </div>
             </div>
 
@@ -87,12 +81,12 @@ export default async function VehiclePage({ params }: { params: { slug: string }
 
           <div className="vd-cta">
             <div>
-              <div className="vd-price">{baht(p.base_fare)}<span className="mut small">/เที่ยว</span></div>
-              <div className="mut xs">ราคาเริ่มต้น · ประเมินราคาจริงในหน้าจอง</div>
+              <div className="vd-price">{baht(p.base_fare)}<span className="mut small">{t.trip}</span></div>
+              <div className="mut xs">{t.fromNote}</div>
             </div>
-            <a href={`tel:${phone.tel}`} className="ib ib-lg" aria-label="โทร"><IconPhone size={22} /></a>
+            <a href={`tel:${phone.tel}`} className="ib ib-lg" aria-label={t.call}><IconPhone size={22} /></a>
             <Link href={`/booking?vehicle=${v.slug}`} className="btn btn-arrow grow">
-              จองรถรุ่นนี้
+              {t.book}
               <span className="btn-arrow-ico"><IconNext size={20} /></span>
             </Link>
           </div>

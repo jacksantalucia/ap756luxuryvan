@@ -3,14 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/lib/i18n/client';
 import { site } from '@/lib/site';
+import LangSwitch from './LangSwitch';
 
-const LINKS = [
-  { id: 'services', label: 'บริการ' },
-  { id: 'routes', label: 'เส้นทางและราคา' },
-  { id: 'fleet', label: 'รถของเรา' },
-  { id: 'contact', label: 'ติดต่อ' },
-];
+const LINKS = ['services', 'routes', 'fleet', 'contact'] as const;
 
 /**
  * Site navbar: clear at the top of the page, a slim dark bar once the page scrolls.
@@ -18,6 +15,7 @@ const LINKS = [
  */
 export default function Header() {
   const path = usePathname();
+  const { lang, t } = useI18n();
   const menu = useRef<HTMLElement>(null);
   const [active, setActive] = useState('');
   const [over, setOver] = useState('');
@@ -33,7 +31,7 @@ export default function Header() {
       (list) => list.forEach((e) => setActive((a) => (e.isIntersecting ? e.target.id : a === e.target.id ? '' : a))),
       { rootMargin: '-45% 0px -54% 0px' },
     );
-    LINKS.forEach((l) => { const el = document.getElementById(l.id); if (el) io.observe(el); });
+    LINKS.forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el); });
     return () => { removeEventListener('scroll', onScroll); io.disconnect(); };
   }, [path]);
 
@@ -50,7 +48,7 @@ export default function Header() {
     place();
     addEventListener('resize', place);
     return () => removeEventListener('resize', place);
-  }, [mark]);
+  }, [mark, lang]);
 
   return (
     <header className={`hn-nav ${solid ? 'solid' : ''}`}>
@@ -59,24 +57,25 @@ export default function Header() {
           <b>AP756</b>
           <span>LUXURY VAN</span>
         </Link>
-        <nav ref={menu} className={`hn-menu ${mark ? 'lit' : ''}`} aria-label="เมนูหลัก" onPointerLeave={() => setOver('')}>
-          {LINKS.map((l) => (
+        <nav ref={menu} className={`hn-menu ${mark ? 'lit' : ''}`} aria-label={t.nav.main} onPointerLeave={() => setOver('')}>
+          {LINKS.map((id) => (
             <Link
-              key={l.id}
-              href={`/#${l.id}`}
-              data-id={l.id}
-              aria-current={active === l.id ? 'true' : undefined}
-              onPointerEnter={() => setOver(l.id)}
-              onFocus={() => setOver(l.id)}
+              key={id}
+              href={`/#${id}`}
+              data-id={id}
+              aria-current={active === id ? 'true' : undefined}
+              onPointerEnter={() => setOver(id)}
+              onFocus={() => setOver(id)}
               onBlur={() => setOver('')}
             >
-              {l.label}
+              {t.nav[id]}
             </Link>
           ))}
         </nav>
         <div className="hn-nav-book">
-          <Link href="/my-booking" className="hn-nav-mine" aria-current={path === '/my-booking' ? 'page' : undefined}>การจองของฉัน</Link>
-          <Link href="/booking" className="btn btn-sm">จองรถตู้</Link>
+          <LangSwitch />
+          <Link href="/my-booking" className="hn-nav-mine" aria-current={path === '/my-booking' ? 'page' : undefined}>{t.nav.mine}</Link>
+          <Link href="/booking" className="btn btn-sm">{t.nav.book}</Link>
         </div>
       </div>
     </header>

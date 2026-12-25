@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useViewerText } from '@/lib/i18n/client';
 import { fallbackFleet, flipbookTurns, shapeFor, vanPhotos } from '@/lib/fleet';
 import FlipVan360 from './FlipVan360';
 import PhotoVan360 from './PhotoVan360';
@@ -102,10 +103,11 @@ type Van3DProps = {
  * A vehicle with a single photo is shown still: there are no other angles to turn to.
  */
 export default function Van3D(props: Van3DProps) {
+  const words = useViewerText();
   const photos = vanPhotos[props.slug ?? ''];
   if (photos) {
     const still = photos.length < 2;
-    const alt = props.name ?? fallbackFleet.find((v) => v.slug === props.slug)?.name ?? 'รถตู้ VIP';
+    const alt = props.name ?? fallbackFleet.find((v) => v.slug === props.slug)?.name ?? words.van;
     if (!still && flipbookTurns.has(props.slug ?? '')) {
       return <FlipVan360 photos={photos} alt={alt} height={props.height} interactive={props.interactive} hint={props.hint} initialYaw={45} />;
     }
@@ -134,6 +136,7 @@ function CssVan3D({
   initialAngle = -32,
   hint = true,
 }: Van3DProps) {
+  const words = useViewerText();
   const shape = shapeFor(slug, body);
   const { length: L, height: H, hood } = shape;
   const hoodH = Math.round(H * 0.42);
@@ -236,7 +239,7 @@ function CssVan3D({
       onPointerUp={onUp}
       onPointerCancel={onUp}
       role={interactive ? 'img' : undefined}
-      aria-label="โมเดลรถตู้ 3 มิติ ลากเพื่อหมุนดูรอบคัน"
+      aria-label={words.model}
     >
       <div className="v3-glow" />
       <div className="v3-scaler" style={{ transform: `scale(${scale})` }}>
@@ -309,7 +312,7 @@ function CssVan3D({
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5" />
           </svg>
-          ลากเพื่อหมุนชมรอบคัน 360°
+          {words.drag}
         </div>
       )}
     </div>

@@ -52,19 +52,19 @@ class BookingController extends Controller
         $data = $request->validate([
             'code' => ['required', 'string', 'max:20'],
             'phone' => ['required', 'string', 'max:30'],
-        ], [], ['code' => 'รหัสการจอง', 'phone' => 'เบอร์โทรศัพท์']);
+        ], [], ['code' => __('รหัสการจอง'), 'phone' => __('เบอร์โทรศัพท์')]);
         $code = strtoupper(trim($data['code']));
 
         // Every try is counted before the answer is known, so parallel requests cannot slip past the limit.
         $byCode = 'booking-lookup:code:'.sha1($code);
         $byIp = 'booking-lookup:ip:'.$request->ip();
         if (RateLimiter::hit($byCode, self::LOOKUP_WAIT) > self::LOOKUP_PER_CODE || RateLimiter::hit($byIp, self::LOOKUP_WAIT) > self::LOOKUP_PER_IP) {
-            return response()->json(['message' => 'ลองหลายครั้งเกินไป กรุณารอ 15 นาที หรือติดต่อทีมงาน'], 429);
+            return response()->json(['message' => __('ลองหลายครั้งเกินไป กรุณารอ 15 นาที หรือติดต่อทีมงาน')], 429);
         }
 
         $booking = Booking::where('code', $code)->first();
         if (! $booking || ! hash_equals((string) Omnichannel::digits($booking->phone), (string) Omnichannel::digits($data['phone']))) {
-            return response()->json(['message' => 'รหัสการจองหรือเบอร์โทรไม่ถูกต้อง'], 422);
+            return response()->json(['message' => __('รหัสการจองหรือเบอร์โทรไม่ถูกต้อง')], 422);
         }
         RateLimiter::clear($byCode);
         RateLimiter::decrement($byIp, self::LOOKUP_WAIT); // only this try: opening an own booking must not reset earlier guesses

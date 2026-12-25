@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Translatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /** Announcements, promotions and FAQ entries shown on the public site. */
 class CmsItem extends Model
 {
+    use Translatable;
+
     public const TYPES = ['announcement', 'promotion', 'faq'];
 
     protected $guarded = ['id'];
@@ -38,6 +41,7 @@ class CmsItem extends Model
             'ends_at' => $this->ends_at?->toIso8601String(),
             'is_published' => $this->is_published,
             'sort' => $this->sort,
+            'translations' => $this->translations(),
         ];
     }
 }

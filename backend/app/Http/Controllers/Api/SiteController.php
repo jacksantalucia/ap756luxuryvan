@@ -14,6 +14,7 @@ class SiteController extends Controller
         $items = CmsItem::live()->get();
         $pick = fn ($type) => $items->where('type', $type)->values()->map(fn (CmsItem $i) => [
             'id' => $i->id, 'title' => $i->title, 'body' => $i->body, 'link_url' => $i->link_url, 'image_url' => $i->image_url,
+            'translations' => $i->translations(),
         ]);
 
         return response()->json([

@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
+import { getI18n } from '@/lib/i18n/server';
+import { withVip } from '@/lib/i18n/text';
 import { IconBriefcase, IconCheck, IconNext, IconPalm, IconPin, IconPlane, IconShield, IconSparkle, IconTag } from '@/components/Icons';
+import type { Dict } from '@/lib/i18n/th';
 import ServiceMotion from './ServiceMotion';
 import ServiceRail from './ServiceRail';
 import { AirportScene, CityScene, GpsMap, TripScene } from './ServiceScenes';
@@ -57,53 +60,53 @@ type Service = {
   cta: string;
 };
 
-const SERVICES: Service[] = [
+const services = (t: Dict['services']): Service[] => [
   {
     href: '/booking?service=airport',
-    title: 'รับส่งสนามบิน',
+    title: t.airport,
     icon: <IconPlane size={24} strokeWidth={1.8} />,
-    scene: <AirportScene />,
-    highlight: 'รอรับพร้อมป้ายชื่อ',
-    text: 'สุวรรณภูมิ ดอนเมือง อู่ตะเภา ทั้งรับและส่ง',
-    cta: 'จองรับส่งสนามบิน',
+    scene: <AirportScene sign={t.airportSign} />,
+    highlight: t.airportKey,
+    text: t.airportText,
+    cta: t.airportCta,
   },
   {
     href: '/booking?service=business',
-    title: 'งานธุรกิจ',
+    title: t.business,
     icon: <IconBriefcase size={23} strokeWidth={1.8} />,
     scene: <CityScene />,
-    text: 'รับรองลูกค้า VIP ประชุม สัมมนา',
-    cta: 'จองงานธุรกิจ',
+    text: t.businessText,
+    cta: t.businessCta,
   },
   {
     href: '/booking?service=private',
-    title: 'ทริปส่วนตัว',
+    title: t.private,
     icon: <IconPalm size={24} strokeWidth={1.8} />,
     scene: <TripScene />,
-    text: 'เที่ยวต่างจังหวัด เหมารายวัน ทั่วไทย',
-    cta: 'จองทริปส่วนตัว',
+    text: t.privateText,
+    cta: t.privateCta,
   },
 ];
 
-const STANDARDS = [
-  { key: 'driver', icon: <IconWheel size={21} />, title: 'คนขับสุภาพ', text: 'แต่งกายเรียบร้อย ชำนาญเส้นทาง' },
-  { key: 'clean', icon: <IconSparkle size={20} strokeWidth={1.7} />, title: 'รถสะอาด', text: 'ฆ่าเชื้อทุกเที่ยว เช็กสภาพตามระยะ' },
-  { key: 'shield', icon: <IconShield size={20} strokeWidth={1.7} />, title: 'ประกันภัยชั้น 1', text: 'อุ่นใจทุกการเดินทาง' },
+const standards = (t: Dict['services']) => [
+  { key: 'driver', icon: <IconWheel size={21} />, title: t.driver, text: t.driverText },
+  { key: 'clean', icon: <IconSparkle size={20} strokeWidth={1.7} />, title: t.clean, text: t.cleanText },
+  { key: 'shield', icon: <IconShield size={20} strokeWidth={1.7} />, title: t.insurance, text: t.insuranceText },
 ];
 
 export default function Services({ fromPrice }: { fromPrice: number }) {
+  const t = getI18n().t.services;
+  const cards = services(t);
   return (
     <section id="services" className="section container sv">
       <div className="sec-head sv-head">
-        <span className="eyebrow"><i /> บริการและมาตรฐาน</span>
-        <h2>
-          ทุกการเดินทาง ระดับ <span className="sv-vip">VIP</span>
-        </h2>
+        <span className="eyebrow"><i /> {t.eyebrow}</span>
+        <h2>{withVip(t.title, 'sv-vip')}</h2>
       </div>
 
-      <h3 className="sv-label">บริการ</h3>
-      <ServiceRail labels={SERVICES.map((s) => s.title)}>
-        {SERVICES.map((s, i) => (
+      <h3 className="sv-label">{t.services}</h3>
+      <ServiceRail labels={cards.map((s) => s.title)}>
+        {cards.map((s, i) => (
           <li key={s.href} className="sv-slot" style={{ '--i': i } as CSSProperties}>
             <Link href={s.href} className="sv-card">
               {s.scene}
@@ -127,15 +130,15 @@ export default function Services({ fromPrice }: { fromPrice: number }) {
         ))}
       </ServiceRail>
 
-      <h3 className="sv-label sv-label-std">มาตรฐาน</h3>
+      <h3 className="sv-label sv-label-std">{t.standards}</h3>
       <ul className="sv-std sv-rv">
         <li className="sv-cell sv-gps" style={{ '--i': 0 } as CSSProperties}>
           <GpsMap />
           <div className="sv-gps-copy">
             <span className="sv-mini"><IconPin size={20} strokeWidth={1.7} /></span>
             <div>
-              <h4>ติดตาม GPS ตลอดการเดินทาง</h4>
-              <p>ทีมงานเห็นตำแหน่งรถทุกนาที ปลอดภัยทุกกิโลเมตร</p>
+              <h4>{t.gps}</h4>
+              <p>{t.gpsText}</p>
             </div>
           </div>
         </li>
@@ -143,14 +146,14 @@ export default function Services({ fromPrice }: { fromPrice: number }) {
           <Link href="/booking">
             <span className="sv-mini"><IconTag size={19} strokeWidth={1.7} /></span>
             <div className="sv-price-copy">
-              <small>เริ่มต้น</small>
+              <small>{t.priceFrom}</small>
               {fromPrice > 0 && <Rolling value={fromPrice} />}
-              <p>ประเมินราคาอัตโนมัติ ไม่มีค่าใช้จ่ายแอบแฝง</p>
+              <p>{t.priceText}</p>
             </div>
             <span className="sv-price-go" aria-hidden="true"><IconNext size={16} /></span>
           </Link>
         </li>
-        {STANDARDS.map((s, i) => (
+        {standards(t).map((s, i) => (
           <li key={s.key} className={`sv-cell sv-${s.key}`} style={{ '--i': i + 2 } as CSSProperties}>
             <span className="sv-mini">{s.icon}</span>
             <div>

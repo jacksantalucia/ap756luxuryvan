@@ -25,17 +25,17 @@ class PaymentController extends Controller
         // A completed trip can still have a balance (e.g. deposit paid, rest due after the trip):
         // the outstanding check below decides; only cancelled/expired bookings are closed for payment.
         if (in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_EXPIRED], true)) {
-            return response()->json(['message' => 'การจองนี้ไม่สามารถชำระเงินได้แล้ว'], 409);
+            return response()->json(['message' => __('การจองนี้ไม่สามารถชำระเงินได้แล้ว')], 409);
         }
 
         // Without payment keys every checkout would be the test page, where anyone can "pay" for free.
         if ($beam->isMock() && app()->isProduction()) {
-            return response()->json(['message' => 'ขณะนี้ยังไม่เปิดรับชำระเงินออนไลน์ กรุณาติดต่อทีมงานเพื่อชำระเงิน'], 503);
+            return response()->json(['message' => __('ขณะนี้ยังไม่เปิดรับชำระเงินออนไลน์ กรุณาติดต่อทีมงานเพื่อชำระเงิน')], 503);
         }
 
         $outstanding = $booking->outstandingAmount();
         if ($outstanding <= 0) {
-            return response()->json(['message' => 'การจองนี้ชำระครบแล้ว'], 409);
+            return response()->json(['message' => __('การจองนี้ชำระครบแล้ว')], 409);
         }
         $deposit = $booking->depositAmount();
         // A deposit only makes sense before anything has been paid.
@@ -75,7 +75,7 @@ class PaymentController extends Controller
 
         $booking = $payment->booking()->first();
         if ($payment->status !== Payment::STATUS_PAID && ($booking->outstandingAmount() <= 0 || in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_EXPIRED], true))) {
-            return response()->json(['message' => 'ลิงก์ชำระเงินนี้ใช้ไม่ได้แล้ว กรุณากลับไปดูสถานะการจอง'], 409);
+            return response()->json(['message' => __('ลิงก์ชำระเงินนี้ใช้ไม่ได้แล้ว กรุณากลับไปดูสถานะการจอง')], 409);
         }
 
         $settlement->markPaid($payment, ['mock' => true], 'mock_charge_'.$payment->id);

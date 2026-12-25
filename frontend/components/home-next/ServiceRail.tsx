@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useI18n } from '@/lib/i18n/client';
+import { fill } from '@/lib/i18n/text';
 
 /**
  * The service cards. On phones they sit in a row you swipe through (snapping card by card,
  * the next one peeking in) with a bar per card underneath; from 768px they are a plain grid.
  */
 export default function ServiceRail({ labels, children }: { labels: string[]; children: ReactNode }) {
+  const { t } = useI18n();
   const rail = useRef<HTMLUListElement>(null);
   const [at, setAt] = useState(0);
 
@@ -47,7 +50,7 @@ export default function ServiceRail({ labels, children }: { labels: string[]; ch
       </ul>
       <div className="sv-dots">
         {labels.map((label, i) => (
-          <button key={label} type="button" aria-label={`ดู${label}`} aria-current={i === at} onClick={() => go(i)} />
+          <button key={label} type="button" aria-label={fill(t.nav.show, { name: label })} aria-current={i === at} onClick={() => go(i)} />
         ))}
       </div>
     </>

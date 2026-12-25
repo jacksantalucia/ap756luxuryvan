@@ -24,7 +24,7 @@ class CmsController extends Controller
         return response()->json(Vehicle::withCount('bookings')->orderBy('sort')->get()->map(fn (Vehicle $v) => $v->only([
             'id', 'slug', 'brand', 'model', 'tagline', 'description', 'seats', 'luggage', 'color', 'body_style', 'badge', 'base_fare', 'included_km',
             'price_per_km', 'hourly_rate', 'min_hours', 'daily_rate', 'amenities', 'rating', 'is_active', 'sort', 'bookings_count',
-        ])));
+        ]) + ['translations' => $v->translations()]));
     }
 
     /** $req = 'required' when creating, 'sometimes' when updating. */
@@ -51,6 +51,10 @@ class CmsController extends Controller
             'rating' => ['sometimes', 'numeric', 'between:1,5'],
             'is_active' => ['sometimes', 'boolean'],
             'sort' => ['sometimes', 'integer', 'between:0,999'],
+            ...Vehicle::translationRules('translations', [
+                'tagline' => ['string', 'max:200'], 'description' => ['string', 'max:3000'], 'badge' => ['string', 'max:40'],
+                'amenities' => ['array', 'max:30'], 'amenities.*' => ['string', 'max:80'],
+            ]),
             // "auto" = build from `seats`, or the slug of a vehicle whose seat layout to copy.
             'layout_source' => ['sometimes', 'string', Rule::in(['auto', ...Vehicle::pluck('slug')->all()])],
         ];
@@ -59,6 +63,9 @@ class CmsController extends Controller
     /** Applies layout_source → seat_layout; `seats` always follows the layout. */
     private function withLayout(array $data, ?Vehicle $vehicle = null): array
     {
+        if (array_key_exists('translations', $data)) {
+            $data['translations'] = Vehicle::filledTranslations($data['translations']);
+        }
         $source = $data['layout_source'] ?? null;
         unset($data['layout_source']);
         if ($source === 'auto') {
@@ -147,6 +154,7 @@ class CmsController extends Controller
             'hero.eyebrow' => ['nullable', 'string', 'max:60'],
             'hero.title' => ['nullable', 'string', 'max:120'],
             'hero.subtitle' => ['nullable', 'string', 'max:300'],
+            ...CmsItem::translationRules('hero.translations', ['eyebrow' => ['string', 'max:80'], 'title' => ['string', 'max:160'], 'subtitle' => ['string', 'max:400']]),
             'thai_journey' => ['sometimes', 'array'],
             'thai_journey.enabled' => ['required_with:thai_journey', 'boolean'],
             'thai_journey.scenes' => ['required_with:thai_journey', 'array', 'min:1', 'max:'.count(Setting::DEFAULTS['thai_journey']['scenes'])],
@@ -159,6 +167,10 @@ class CmsController extends Controller
             'thai_journey.scenes.*.desc' => ['nullable', 'string', 'max:300'],
             'thai_journey.scenes.*.perks' => ['array', 'max:4'],
             'thai_journey.scenes.*.perks.*' => ['string', 'max:40'],
+            ...CmsItem::translationRules('thai_journey.scenes.*.translations', [
+                'city' => ['string', 'max:40'], 'km' => ['string', 'max:30'], 'eyebrow' => ['string', 'max:60'], 'title' => ['string', 'max:120'],
+                'desc' => ['string', 'max:400'], 'perks' => ['array', 'max:4'], 'perks.*' => ['string', 'max:60'],
+            ]),
             'company' => ['sometimes', 'array'],
             'company.legal_name' => ['nullable', 'string', 'max:200'],
             'company.tax_id' => ['nullable', 'digits:13'],
@@ -166,6 +178,14 @@ class CmsController extends Controller
             'company.vat_registered' => ['boolean'],
             'company.vat_rate' => ['numeric', 'between:0,20'],
         ]);
+        if (isset($data['hero']['translations'])) {
+            $data['hero']['translations'] = CmsItem::filledTranslations($data['hero']['translations']);
+        }
+        foreach ($data['thai_journey']['scenes'] ?? [] as $i => $scene) {
+            if (isset($scene['translations'])) {
+                $data['thai_journey']['scenes'][$i]['translations'] = CmsItem::filledTranslations($scene['translations']);
+            }
+        }
         foreach ($data as $key => $value) {
             Setting::put($key, array_replace(Setting::get($key), $value), $request->user()->id);
         }
@@ -198,6 +218,7 @@ class CmsController extends Controller
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
             'is_published' => ['boolean'],
             'sort' => ['integer', 'between:0,999'],
+            ...CmsItem::translationRules('translations', ['title' => ['string', 'max:250'], 'body' => ['string', 'max:6000']]),
         ];
     }
 
@@ -205,6 +226,9 @@ class CmsController extends Controller
     private function itemData(Request $request): array
     {
         $data = $request->validate($this->itemRules());
+        if (array_key_exists('translations', $data)) {
+            $data['translations'] = CmsItem::filledTranslations($data['translations']);
+        }
         foreach (['starts_at', 'ends_at'] as $key) {
             if (! empty($data[$key])) {
                 $data[$key] = Carbon::parse($data[$key])->timezone(config('app.timezone'));

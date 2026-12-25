@@ -28,7 +28,7 @@ class BookingCreator
 
         if ($data['passengers'] > $vehicle->seats) {
             throw ValidationException::withMessages([
-                'passengers' => "{$vehicle->name} รองรับได้สูงสุด {$vehicle->seats} ท่าน",
+                'passengers' => __(':vehicle รองรับได้สูงสุด :n ท่าน', ['vehicle' => $vehicle->name, 'n' => $vehicle->seats]),
             ]);
         }
 

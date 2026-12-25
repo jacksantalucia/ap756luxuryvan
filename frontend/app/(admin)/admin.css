@@ -290,6 +290,16 @@ a.li:hover { background: var(--row-hover-red); }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .divider { height: 1px; background: var(--line); margin: 14px 0; }
+/* English and Chinese of website texts (TranslationFields) */
+.tr-box { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; }
+.tr-box > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 11px 0; cursor: pointer; font-size: 13.5px; font-weight: 600; }
+.tr-box > summary::before { content: '›'; width: 10px; color: var(--muted); transition: transform .15s; }
+.tr-box[open] > summary::before { transform: rotate(90deg); }
+.tr-box > summary::-webkit-details-marker { display: none; }
+.tr-box > summary span { font-size: 12px; font-weight: 400; }
+.tr-box > summary .todo { color: var(--red); }
+.tr-box > p { margin: 0 0 12px; }
+.tr-box[open] { padding-bottom: 14px; }
 .price-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
 .price-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; margin-top: 6px; border-top: 1px dashed var(--line-2); font-size: 18px; font-weight: 600; }
 .timeline { display: flex; flex-direction: column; gap: 12px; }

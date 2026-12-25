@@ -1,5 +1,8 @@
 import QRCode from 'qrcode';
 import { vanPhotos } from './fleet';
+import type { Lang } from './i18n/config';
+import type { ClientText } from './i18n/server';
+import { dt, fill, hhmm } from './i18n/text';
 import type { Booking } from './types';
 
 /**
@@ -20,12 +23,14 @@ export type TicketBooking = Pick<Booking, 'code' | 'customer_name' | 'pickup_add
   vehicle: Pick<Booking['vehicle'], 'slug' | 'name'>;
 };
 
-const TZ = 'Asia/Bangkok';
-const day = (s: string, o: Intl.DateTimeFormatOptions) => new Date(s).toLocaleDateString('th-TH', { timeZone: TZ, ...o });
-const time = (s: string) => new Date(s).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+/** The ticket is drawn in the language of the page. */
+interface Words { lang: Lang; t: Pick<ClientText, 'ticket' | 'common'> }
 
-export const ticketAlt = (b: TicketBooking) =>
-  `ตั๋วโดยสาร เลขที่จอง ${b.code} เดินทาง${day(b.pickup_at, { dateStyle: 'full' })} ${time(b.pickup_at)} น. จาก ${b.pickup_address} ถึง ${b.dropoff_address} มี QR สำหรับเปิดดูการจอง`;
+/** Prompt has no Chinese letters: the phone's or computer's own font draws them (as globals.css does for the page). */
+const CHINESE = ", 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif";
+
+export const ticketAlt = (b: TicketBooking, { lang, t: { ticket: t, common } }: Words) =>
+  fill(t.alt, { code: b.code, day: dt(lang, b.pickup_at, { dateStyle: 'full' }), time: fill(common.time, { t: hhmm(lang, b.pickup_at) }), from: b.pickup_address, to: b.dropoff_address });
 
 /** Breaks text into at most `max` lines. Thai has no spaces between words, so the browser's word list decides. */
 function wrap(c: CanvasRenderingContext2D, text: string, width: number, max: number): string[] {
@@ -57,8 +62,8 @@ function photoOf(slug: string): Promise<HTMLImageElement | null> {
   });
 }
 
-export async function drawTicket(b: TicketBooking, url: string): Promise<HTMLCanvasElement> {
-  const family = getComputedStyle(document.documentElement).getPropertyValue('--font-prompt') || 'Prompt, sans-serif';
+export async function drawTicket(b: TicketBooking, url: string, { lang, t: { ticket: t, common } }: Words): Promise<HTMLCanvasElement> {
+  const family = (getComputedStyle(document.documentElement).getPropertyValue('--font-prompt') || 'Prompt, sans-serif') + (lang === 'zh' ? CHINESE : '');
   const font = (weight: number, size: number) => `${weight} ${size}px ${family}`;
   const sample = `${b.customer_name}${b.pickup_address}${b.dropoff_address}${b.vehicle.name}ก่AZ09`;
   const [photo] = await Promise.all([photoOf(b.vehicle.slug), ...[400, 500, 600, 700].map((w) => document.fonts.load(font(w, 20), sample).catch(() => []))]);
@@ -86,6 +91,11 @@ export async function drawTicket(b: TicketBooking, url: string): Promise<HTMLCan
     c.fillStyle = color;
     c.textAlign = align;
     c.fillText(s, x, y);
+  };
+  /** The same, a little smaller when the words are wider than the room for them. */
+  const fitted = (s: string, x: number, y: number, weight: number, size: number, color: string, room: number) => {
+    c.font = font(weight, size);
+    text(s, x, y, font(weight, Math.min(size, (size * room) / c.measureText(s).width)), color);
   };
   const rule = (y: number, x1 = PAD, x2 = W - PAD) => {
     c.fillStyle = 'rgba(255, 255, 255, .16)';
@@ -119,7 +129,7 @@ export async function drawTicket(b: TicketBooking, url: string): Promise<HTMLCan
   c.fillStyle = '#e02438';
   c.fillRect(logo, 28, 2, 18);
   text('LUXURY VAN', logo + 10, 41.5, font(400, 11.5), SOFT);
-  text('ตั๋วโดยสาร', W - PAD, 36, font(600, 13), INK, 'right');
+  text(t.title, W - PAD, 36, font(600, 13), INK, 'right');
   text(b.code, W - PAD, 52, font(500, 12), RED, 'right');
   rule(64);
 
@@ -129,10 +139,11 @@ export async function drawTicket(b: TicketBooking, url: string): Promise<HTMLCan
     const [w, h] = [photo.naturalWidth * fit, photo.naturalHeight * fit];
     c.drawImage(photo, W - w - 12, 172 - h, w, h);
   }
-  text('เวลารับ', PAD, 88, font(400, 11.5), SOFT);
-  text(time(b.pickup_at), PAD - 2, 129, font(700, 42), INK);
-  text(day(b.pickup_at, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), PAD, 151, font(500, 13.5), INK);
-  if (b.return_at) text(`ถึง ${day(b.return_at, { day: 'numeric', month: 'short' })} ${time(b.return_at)} น.`, PAD, 169, font(400, 11.5), SOFT);
+  text(t.pickupTime, PAD, 88, font(400, 11.5), SOFT);
+  text(hhmm(lang, b.pickup_at), PAD - 2, 129, font(700, 42), INK);
+  // The Chinese date is the longest: it stops short of the vehicle.
+  fitted(dt(lang, b.pickup_at, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), PAD, 151, 500, 13.5, INK, lang === 'zh' ? 114 : W);
+  if (b.return_at) text(fill(t.until, { day: dt(lang, b.return_at, { day: 'numeric', month: 'short' }), time: fill(common.time, { t: hhmm(lang, b.return_at) }) }), PAD, 169, font(400, 11.5), SOFT);
 
   // From, to.
   const stop = (label: string, lines: string[], y: number) => {
@@ -145,15 +156,15 @@ export async function drawTicket(b: TicketBooking, url: string): Promise<HTMLCan
   c.arc(PAD + 7, routeTop + 9, 5, 0, Math.PI * 2);
   c.fill();
   c.fillRect(PAD + 2, toTop + 4, 10, 10);
-  stop('จุดรับ', from, routeTop);
-  stop('จุดส่ง', to, toTop);
+  stop(t.pickup, from, routeTop);
+  stop(t.dropoff, to, toTop);
 
   // Ruled fields.
   rule(fieldsTop);
   const cells: [string, string, number, number][] = [
-    ['ผู้จอง', b.customer_name, PAD, 122],
-    ['ผู้โดยสาร', `${b.passengers} ท่าน`, PAD + 134, 48],
-    ['รถ', b.vehicle.name.replace(/^(Toyota|Mercedes-Benz) /, ''), PAD + 196, inner - 196],
+    [t.bookedBy, b.customer_name, PAD, 122],
+    [t.passengers, fill(t.guests, { n: b.passengers }), PAD + 134, 48],
+    [t.vehicle, b.vehicle.name.replace(/^(Toyota|Mercedes-Benz) /, ''), PAD + 196, inner - 196],
   ];
   cells.forEach(([label, value, x, width], i) => {
     if (i) {
@@ -184,14 +195,15 @@ export async function drawTicket(b: TicketBooking, url: string): Promise<HTMLCan
   const sx = PAD + qr + 16;
   c.font = font(700, 24);
   const codeSize = Math.min(24, (24 * (W - PAD - sx)) / c.measureText(b.code).width);
-  text('เลขที่จอง', sx, qrTop + 14, font(400, 12), 'rgba(255, 255, 255, .85)');
+  const room = W - PAD - sx;
+  fitted(t.code, sx, qrTop + 14, 400, 12, 'rgba(255, 255, 255, .85)', room);
   text(b.code, sx, qrTop + 42, font(700, codeSize), INK);
   c.fillStyle = 'rgba(255, 255, 255, .35)';
   c.fillRect(sx, qrTop + 56, W - PAD - sx, 1);
-  text('สแกนเพื่อดูการจอง', sx, qrTop + 80, font(600, 14), INK);
-  text('และสถานะล่าสุด', sx, qrTop + 100, font(600, 14), INK);
-  text('ผู้ที่มี QR นี้เปิดดูการจองได้', sx, qrTop + 131, font(400, 10.5), 'rgba(255, 255, 255, .85)');
-  text('โปรดเก็บไว้กับตัว', sx, qrTop + 146, font(400, 10.5), 'rgba(255, 255, 255, .85)');
+  fitted(t.scan1, sx, qrTop + 80, 600, 14, INK, room);
+  fitted(t.scan2, sx, qrTop + 100, 600, 14, INK, room);
+  fitted(t.keep1, sx, qrTop + 131, 400, 10.5, 'rgba(255, 255, 255, .85)', room);
+  fitted(t.keep2, sx, qrTop + 146, 400, 10.5, 'rgba(255, 255, 255, .85)', room);
 
   // Punched holes along the tear line.
   c.globalCompositeOperation = 'destination-out';

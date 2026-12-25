@@ -16,7 +16,7 @@ class BookingResource extends JsonResource
 
         // Long after the trip the link still shows the payment history, but no longer where the customer went.
         $old = $this->pickup_at && $this->endsAt()->addDays(30)->isPast();
-        $hidden = 'ซ่อนไว้เพื่อความเป็นส่วนตัว';
+        $hidden = __('ซ่อนไว้เพื่อความเป็นส่วนตัว');
 
         return [
             'code' => $this->code,
@@ -39,6 +39,7 @@ class BookingResource extends JsonResource
             // Total due: the confirmed price once staff reviewed it (field name kept for the site).
             'estimated_price' => $this->total(),
             'price_confirmed' => $this->price_status === 'confirmed',
+            // Thai in every language: the site recognises the lines and shows them in the customer's (frontend/lib/pricing.ts).
             'price_breakdown' => [
                 ...($this->price_breakdown ?? []),
                 // The back-office wording for a typed net price is internal; customers see a neutral label.

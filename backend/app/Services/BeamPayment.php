@@ -45,7 +45,7 @@ class BeamPayment
                 'referenceId' => $payment->reference_id,
                 'description' => "AP756 Luxury Van {$booking->code} ({$vehicleName})",
                 'orderItems' => [[
-                    'itemName' => ($payment->plan === 'deposit' ? 'มัดจำ ' : '').$vehicleName,
+                    'itemName' => ($payment->plan === 'deposit' ? __('มัดจำ').' ' : '').$vehicleName,
                     'description' => "{$booking->pickup_address} → {$booking->dropoff_address}",
                     'price' => (int) $payment->amount_satang,
                     'quantity' => 1,
@@ -69,7 +69,7 @@ class BeamPayment
 
         if ($res->failed() || ! $res->json('url')) {
             report(new RuntimeException('Beam create payment link failed: '.$res->status().' '.$res->body()));
-            throw new RuntimeException('ไม่สามารถสร้างรายการชำระเงินได้ กรุณาลองใหม่อีกครั้ง');
+            throw new RuntimeException(__('ไม่สามารถสร้างรายการชำระเงินได้ กรุณาลองใหม่อีกครั้ง'));
         }
 
         return [

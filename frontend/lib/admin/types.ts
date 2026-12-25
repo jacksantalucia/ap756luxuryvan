@@ -1,3 +1,5 @@
+import type { Translations } from '../i18n/content';
+
 export interface AdminUser {
   id: number;
   name: string;
@@ -187,6 +189,7 @@ export interface CmsItem {
   ends_at: string | null;
   is_published: boolean;
   sort: number;
+  translations?: Translations<{ title: string; body: string }>;
 }
 
 export interface VehicleRow {
@@ -212,4 +215,5 @@ export interface VehicleRow {
   is_active: boolean;
   sort: number;
   bookings_count: number;
+  translations?: Translations<{ tagline: string; description: string; badge: string; amenities: string[] }>;
 }

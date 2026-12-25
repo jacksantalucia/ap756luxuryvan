@@ -16,7 +16,7 @@ class MapController extends Controller
         $result = $parser->parse($data['url']);
         if (! $result) {
             return response()->json([
-                'message' => 'อ่านพิกัดจากลิงก์ไม่ได้ กรุณาคัดลอกลิงก์ "แชร์" จาก Google Maps อีกครั้ง',
+                'message' => __('อ่านพิกัดจากลิงก์ไม่ได้ กรุณาคัดลอกลิงก์ "แชร์" จาก Google Maps อีกครั้ง'),
             ], 422);
         }
 

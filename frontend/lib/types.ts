@@ -1,3 +1,5 @@
+import type { Translations } from './i18n/content';
+
 export type SeatType = 'driver' | 'front' | 'captain' | 'bench' | 'gap';
 
 export interface Seat {
@@ -30,6 +32,8 @@ export interface Vehicle {
   };
   amenities: string[];
   seat_layout: Seat[][];
+  /** English and Chinese entered in the back office. lib/serverData.ts puts the right one in place and drops the rest. */
+  translations?: Translations<Pick<Vehicle, 'tagline' | 'description' | 'badge' | 'amenities'>>;
 }
 
 export type ServiceType = 'airport' | 'business' | 'private';

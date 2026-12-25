@@ -37,12 +37,12 @@ export function destinationsFrom(stops: { key: string; city: string; desc: strin
 }
 
 /** Rough door-to-door time for a road distance: slower in town, faster on highways. */
-export function driveTime(km: number): string {
+export function driveTime(km: number, words = { hour: 'ชม.', minute: 'นาที' }): string {
   const hours = km < 40 ? km / 35 : km < 250 ? 0.4 + km / 75 : 0.6 + km / 80;
   const totalMin = Math.max(15, Math.round((hours * 60) / 5) * 5);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  return h ? `${h} ชม.${m ? ` ${m} นาที` : ''}` : `${m} นาที`;
+  return h ? `${h} ${words.hour}${m ? ` ${m} ${words.minute}` : ''}` : `${m} ${words.minute}`;
 }
 
 /** Booking form with the route picked on the homepage already filled in. */
@@ -50,12 +50,12 @@ export function bookingHref(airport: Airport['key'], dest: string | null): strin
   return `/booking?service=airport&from=${airport}${dest ? `&to=${dest}` : ''}`;
 }
 
-/** The places behind ?from= and ?to= of bookingHref; null for anything unknown. */
-export function routeFromParams(from: string | null, to: string | null) {
+/** The places behind ?from= and ?to= of bookingHref, named in the page's language; null for anything unknown. */
+export function routeFromParams(from: string | null, to: string | null, names: Record<string, { name: string }> = {}) {
   const airport = AIRPORTS.find((a) => a.key === from) ?? null;
   const city = to && Object.hasOwn(DESTINATION_PINS, to) ? DEFAULT_STOPS.find((s) => s.key === to)?.city : undefined;
   return {
-    pickup: airport && { name: airport.name, coords: { lat: airport.lat, lng: airport.lng } },
-    dropoff: city && to ? { name: city, coords: DESTINATION_PINS[to] } : null,
+    pickup: airport && { name: names[airport.key]?.name ?? airport.name, coords: { lat: airport.lat, lng: airport.lng } },
+    dropoff: city && to ? { name: names[to]?.name ?? city, coords: DESTINATION_PINS[to] } : null,
   };
 }

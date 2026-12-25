@@ -26,7 +26,7 @@ function Stars() {
 
 /** Airport: runway lights running into the distance, a plane climbing out, a name sign held up. */
 const HZ = 92; // horizon
-export function AirportScene() {
+export function AirportScene({ sign }: { sign: string }) {
   // Runway edge lights, placed with perspective (t = 0 at the horizon, 1 at the bottom edge).
   const lights = [0.04, 0.12, 0.23, 0.38, 0.58, 0.84];
   // Distant city lights on the horizon.
@@ -82,7 +82,7 @@ export function AirportScene() {
       </svg>
       <div className="sv-sign">
         <b>AP756</b>
-        <span>ชื่อของคุณ</span>
+        <span>{sign}</span>
       </div>
     </div>
   );

@@ -24,13 +24,13 @@ trait TripRules
         $start = strtotime((string) $this->input('pickup_at'));
         $end = strtotime((string) $value);
         if ($this->input('rental_type') !== 'transfer' && $start && $end && $end - $start > 60 * 86400) {
-            $fail('จองออนไลน์ได้ไม่เกิน 60 วันต่อครั้ง หากต้องการนานกว่านี้กรุณาติดต่อทีมงาน');
+            $fail(__('จองออนไลน์ได้ไม่เกิน 60 วันต่อครั้ง หากต้องการนานกว่านี้กรุณาติดต่อทีมงาน'));
         }
     }
 
     public function attributes(): array
     {
-        return [
+        return array_map(fn (string $name) => __($name), [
             'customer_name' => 'ชื่อ-นามสกุล',
             'phone' => 'เบอร์โทรศัพท์',
             'pickup_address' => 'จุดรับ',
@@ -39,6 +39,6 @@ trait TripRules
             'return_at' => 'วันเวลาสิ้นสุด',
             'passengers' => 'จำนวนผู้โดยสาร',
             'vehicle' => 'รุ่นรถ',
-        ];
+        ]);
     }
 }

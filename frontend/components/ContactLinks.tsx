@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useI18n } from '@/lib/i18n/client';
+import { fill, rich } from '@/lib/i18n/text';
 import { IconClock, IconClose, IconCopy, IconExternal, IconFacebook, IconLine, IconNext, IconPhone, IconWechat, IconWhatsapp } from './Icons';
 import { useContact } from './SiteContext';
 
@@ -13,6 +15,7 @@ function waLabel(url: string | null): string {
 
 export function ContactGrid() {
   const c = useContact();
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const copyWechat = async () => {
     if (!c.wechat_id) return;
@@ -32,7 +35,7 @@ export function ContactGrid() {
           <span className="contact-ico"><IconPhone size={20} /></span>
           <span>
             <b>{p.label}</b>
-            <small>โทรเลย 24 ชม.</small>
+            <small>{t.contact.callNow}</small>
           </span>
         </a>
       ))}
@@ -57,7 +60,7 @@ export function ContactGrid() {
       {c.wechat_id && (
         <button type="button" onClick={copyWechat} className="contact-item c-wc">
           <span className="contact-ico"><IconWechat /></span>
-          <span><b>WeChat</b><small>{copied ? 'คัดลอก ID แล้ว ✓' : <>ID: {c.wechat_id} <IconCopy size={12} /></>}</small></span>
+          <span><b>WeChat</b><small>{copied ? t.contact.copiedId : <>ID: {c.wechat_id} <IconCopy size={12} /></>}</small></span>
         </button>
       )}
     </div>
@@ -71,7 +74,8 @@ export function ContactGrid() {
  */
 export function ContactPanel({ code }: { code?: string }) {
   const c = useContact();
-  const text = code && encodeURIComponent(`สอบถามการจอง ${code}`);
+  const { t: { contact: t } } = useI18n();
+  const text = code && encodeURIComponent(fill(t.ask, { code }));
   const line = text && c.line_id ? `https://line.me/R/oaMessage/${encodeURIComponent(c.line_id.startsWith('@') ? c.line_id : `@${c.line_id}`)}/?${text}` : c.line_url;
   const whatsapp = text && c.whatsapp ? `${c.whatsapp.split('?')[0]}?text=${text}` : c.whatsapp;
   const [copied, setCopied] = useState(false);
@@ -87,22 +91,22 @@ export function ContactPanel({ code }: { code?: string }) {
   };
   const [main, ...others] = c.phones;
   const chats = [
-    line && { key: 'line', cls: 'c-line', href: line, icon: <IconLine />, name: 'LINE', sub: c.line_id ?? 'แชทกับเรา', act: 'แชทเลย' },
-    whatsapp && { key: 'wa', cls: 'c-wa', href: whatsapp, icon: <IconWhatsapp />, name: 'WhatsApp', sub: waLabel(c.whatsapp), act: 'แชทเลย' },
-    c.facebook && { key: 'fb', cls: 'c-fb', href: c.facebook, icon: <IconFacebook />, name: 'Facebook', sub: 'AP756 Luxury Van', act: 'เปิดเพจ' },
+    line && { key: 'line', cls: 'c-line', href: line, icon: <IconLine />, name: 'LINE', sub: c.line_id ?? t.chatWithUs, act: t.chat },
+    whatsapp && { key: 'wa', cls: 'c-wa', href: whatsapp, icon: <IconWhatsapp />, name: 'WhatsApp', sub: waLabel(c.whatsapp), act: t.chat },
+    c.facebook && { key: 'fb', cls: 'c-fb', href: c.facebook, icon: <IconFacebook />, name: 'Facebook', sub: 'AP756 Luxury Van', act: t.page },
   ].filter(Boolean) as { key: string; cls: string; href: string; icon: React.ReactNode; name: string; sub: string; act: string }[];
 
   return (
     <div className="c2">
       <div className="c2-lead">
-        <span className="eyebrow"><i /> ติดต่อเรา</span>
-        {code ? <h2>ต้องการ<br />ความช่วยเหลือ?</h2> : <h2>สอบถาม จองรถ<br />ได้ทุกช่องทาง</h2>}
-        <p className="mut">{code ? <>แจ้งหมายเลขการจอง <b className="c2-code">{code}</b> กับทีมงานได้ทุกช่องทาง ตลอด 24 ชั่วโมง</> : 'ทีมงานพร้อมดูแลตลอด 24 ชั่วโมง ตอบไวภายในไม่กี่นาที'}</p>
+        <span className="eyebrow"><i /> {t.eyebrow}</span>
+        <h2>{rich(code ? t.helpTitle : t.title)}</h2>
+        <p className="mut">{code ? rich(fill(t.helpText, { code }), (x) => <b className="c2-code">{x}</b>) : t.text}</p>
         {main && (
           <a href={`tel:${main.tel}`} className="c2-call">
             <span className="c2-call-ico"><IconPhone size={24} /></span>
             <span className="c2-call-txt">
-              <small><i className="c2-live" aria-hidden="true" /> โทรหาเราได้ 24 ชม.</small>
+              <small><i className="c2-live" aria-hidden="true" /> {t.callUs}</small>
               <b>{main.label}</b>
             </span>
             <span className="c2-call-go" aria-hidden="true"><IconNext size={18} /></span>
@@ -113,11 +117,11 @@ export function ContactPanel({ code }: { code?: string }) {
             <a key={p.tel} href={`tel:${p.tel}`} className="c2-chip"><IconPhone size={14} /> {p.label}</a>
           ))}
           {c.email && <a href={`mailto:${c.email}`} className="c2-chip">{c.email}</a>}
-          <span className="c2-chip muted"><IconClock size={14} /> เปิดทุกวัน 24/7</span>
+          <span className="c2-chip muted"><IconClock size={14} /> {t.open}</span>
         </div>
         {!code && (
           <Link href="/booking" className="btn btn-arrow c2-book">
-            จองรถออนไลน์ <span className="btn-arrow-ico"><IconNext size={18} /></span>
+            {t.book} <span className="btn-arrow-ico"><IconNext size={18} /></span>
           </Link>
         )}
       </div>
@@ -134,7 +138,7 @@ export function ContactPanel({ code }: { code?: string }) {
           <button type="button" role="listitem" onClick={copyWechat} className="c2-row c-wc">
             <span className="contact-ico"><IconWechat /></span>
             <span className="c2-row-txt"><b>WeChat</b><small>ID: {c.wechat_id}</small></span>
-            <span className="c2-act" aria-live="polite">{copied ? 'คัดลอกแล้ว ✓' : <>คัดลอก ID <IconCopy size={13} /></>}</span>
+            <span className="c2-act" aria-live="polite">{copied ? t.copied : <>{t.copyId} <IconCopy size={13} /></>}</span>
           </button>
         )}
       </div>
@@ -176,11 +180,12 @@ function useCovering(fab: React.RefObject<HTMLButtonElement>) {
 /** Floating action button that fans out all contact channels. */
 export function ContactFab() {
   const c = useContact();
+  const { t: { contact: t } } = useI18n();
   const [open, setOpen] = useState(false);
   const main = useRef<HTMLButtonElement>(null);
   const aside = useCovering(main) && !open;
   const items = [
-    { href: `tel:${c.phones[0]?.tel}`, cls: 'c-phone', icon: <IconPhone size={20} />, label: c.phones[0]?.label ?? 'โทร' },
+    { href: `tel:${c.phones[0]?.tel}`, cls: 'c-phone', icon: <IconPhone size={20} />, label: c.phones[0]?.label ?? t.call },
     c.line_url && { href: c.line_url, cls: 'c-line', icon: <IconLine />, label: 'LINE' },
     c.whatsapp && { href: c.whatsapp, cls: 'c-wa', icon: <IconWhatsapp />, label: 'WhatsApp' },
     c.facebook && { href: c.facebook, cls: 'c-fb', icon: <IconFacebook />, label: 'Facebook' },
@@ -205,7 +210,7 @@ export function ContactFab() {
           </a>
         ))}
       </div>
-      <button ref={main} type="button" className="fab-main" aria-expanded={open} aria-label="ช่องทางติดต่อ" onClick={() => setOpen((o) => !o)}>
+      <button ref={main} type="button" className="fab-main" aria-expanded={open} aria-label={t.channels} onClick={() => setOpen((o) => !o)}>
         {open ? <IconClose size={24} /> : <IconPhone size={24} />}
       </button>
     </div>

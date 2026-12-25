@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { getI18n } from '@/lib/i18n/server';
 import AgentProgram from './AgentProgram';
 
-export const metadata: Metadata = {
-  title: 'ร่วมเป็น Agent',
-  description: 'แนะนำลูกค้าเช่ารถตู้ VIP กับ AP756 Luxury Van รับค่าคอมมิชชั่นทุกงาน จ่ายทุกเดือน',
-};
+export function generateMetadata(): Metadata {
+  const { meta } = getI18n().t;
+  return { title: meta.agent, description: meta.agentDescription };
+}
 
 export default function AgentPage() {
   return <AgentProgram />;

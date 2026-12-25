@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useI18n } from '@/lib/i18n/client';
+import { fill } from '@/lib/i18n/text';
 import type { Seat } from '@/lib/types';
 
 /**
@@ -8,6 +10,7 @@ import type { Seat } from '@/lib/types';
  * small extruded block with a raised backrest. Tap a seat to see its features.
  */
 export default function SeatMap3D({ layout, seats }: { layout: Seat[][]; seats: number }) {
+  const { t: { seat: t } } = useI18n();
   const [mode, setMode] = useState<'3d' | 'top'>('3d');
   const firstPassenger = useMemo(() => {
     for (let r = 0; r < layout.length; r++)
@@ -23,19 +26,19 @@ export default function SeatMap3D({ layout, seats }: { layout: Seat[][]; seats: 
     <div className="seatmap">
       <div className="seatmap-head">
         <div>
-          <div className="seatmap-title">ผังที่นั่งภายใน</div>
-          <div className="mut small">ผู้โดยสาร {seats} ที่นั่ง · แตะที่นั่งเพื่อดูลูกเล่น</div>
+          <div className="seatmap-title">{t.title}</div>
+          <div className="mut small">{fill(t.hint, { n: seats })}</div>
         </div>
-        <div className="seg" role="tablist" aria-label="มุมมอง">
+        <div className="seg" role="tablist" aria-label={t.view}>
           <button role="tab" aria-selected={mode === '3d'} className={mode === '3d' ? 'on' : ''} onClick={() => setMode('3d')}>3D</button>
-          <button role="tab" aria-selected={mode === 'top'} className={mode === 'top' ? 'on' : ''} onClick={() => setMode('top')}>บนลงล่าง</button>
+          <button role="tab" aria-selected={mode === 'top'} className={mode === 'top' ? 'on' : ''} onClick={() => setMode('top')}>{t.top}</button>
         </div>
       </div>
 
       <div className="seatmap-scene">
         <div className={`seatmap-floor ${mode === '3d' ? 'is-3d' : ''}`}>
           <div className="seatmap-dash">
-            <span>ด้านหน้ารถ</span>
+            <span>{t.front}</span>
           </div>
           {layout.map((row, r) => (
             <div className="seat-row" key={r}>
@@ -50,7 +53,7 @@ export default function SeatMap3D({ layout, seats }: { layout: Seat[][]; seats: 
                     className={`seat seat-${seat.t} ${active === id ? 'is-active' : ''}`}
                     onClick={() => setActive(id)}
                     aria-pressed={active === id}
-                    aria-label={seat.name ?? 'ที่นั่ง'}
+                    aria-label={seat.name ?? t.seat}
                   >
                     <span className="seat-cushion" />
                     <span className="seat-back" />
@@ -62,7 +65,7 @@ export default function SeatMap3D({ layout, seats }: { layout: Seat[][]; seats: 
               })}
             </div>
           ))}
-          <div className="seatmap-trunk">ห้องเก็บสัมภาระ</div>
+          <div className="seatmap-trunk">{t.trunk}</div>
         </div>
       </div>
 
@@ -80,9 +83,9 @@ export default function SeatMap3D({ layout, seats }: { layout: Seat[][]; seats: 
       )}
 
       <div className="seat-legend">
-        <span><i className="dot dot-captain" /> Captain / VIP</span>
-        <span><i className="dot dot-bench" /> เบาะแถวหลัง</span>
-        <span><i className="dot dot-driver" /> คนขับ</span>
+        <span><i className="dot dot-captain" /> {t.captain}</span>
+        <span><i className="dot dot-bench" /> {t.bench}</span>
+        <span><i className="dot dot-driver" /> {t.driver}</span>
       </div>
     </div>
   );

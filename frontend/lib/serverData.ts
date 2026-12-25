@@ -1,6 +1,8 @@
 import { unstable_cache } from 'next/cache';
 import { API_URL } from './api';
 import { fallbackFleet } from './fleet';
+import type { Lang } from './i18n/config';
+import { localizeSite, localizeVehicle } from './i18n/content';
 import { fallbackContent, type SiteContent } from './siteContent';
 import type { Vehicle } from './types';
 
@@ -14,6 +16,8 @@ import type { Vehicle } from './types';
  * background, and if the API is down that failed refresh leaves the page's response unfinished: the browser keeps
  * loading forever. unstable_cache drops a failed refresh. A loader must throw when the API fails, never return the
  * fallback, so a fallback is never kept as if it were the API's answer.
+ *
+ * What is kept holds every language; the page's language is picked after it, so visitors never get each other's.
  */
 const SERVER_API_URL = process.env.API_URL_INTERNAL || API_URL;
 const KEEP_SECONDS = 60;
@@ -36,33 +40,27 @@ const loadVehicle = unstable_cache((slug: string) => read<Vehicle>(`/vehicles/${
 const loadSite = unstable_cache(() => read<SiteContent>('/site'), ['api', '/site'], { revalidate: KEEP_SECONDS });
 
 /** The fleet, or the offline copy in fleet.ts. */
-export async function getFleet(): Promise<Vehicle[]> {
-  try {
-    return await loadFleet();
-  } catch {
-    return fallbackFleet;
-  }
+export async function getFleet(lang: Lang = 'th'): Promise<Vehicle[]> {
+  const fleet = await loadFleet().catch(() => fallbackFleet);
+  return fleet.map((v) => localizeVehicle(v, lang));
 }
 
 /** One vehicle, or its offline copy (null when there is none). */
-export async function getVehicle(slug: string): Promise<Vehicle | null> {
-  try {
-    return await loadVehicle(slug);
-  } catch {
-    return fallbackFleet.find((v) => v.slug === slug) ?? null;
-  }
+export async function getVehicle(slug: string, lang: Lang = 'th'): Promise<Vehicle | null> {
+  const v = await loadVehicle(slug).catch(() => fallbackFleet.find((f) => f.slug === slug));
+  return v ? localizeVehicle(v, lang) : null;
 }
 
 /** Content managed in the back-office CMS, over the built-in defaults. */
-export async function getSiteContent(): Promise<SiteContent> {
+export async function getSiteContent(lang: Lang = 'th'): Promise<SiteContent> {
   try {
     const data = await loadSite();
-    return {
+    return localizeSite({
       ...fallbackContent,
       ...data,
       contact: { ...fallbackContent.contact, ...data.contact, phones: data.contact?.phones?.length ? data.contact.phones : fallbackContent.contact.phones },
-    };
+    }, lang);
   } catch {
-    return fallbackContent;
+    return localizeSite(fallbackContent, lang);
   }
 }

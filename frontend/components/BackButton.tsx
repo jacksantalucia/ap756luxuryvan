@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { useI18n } from '@/lib/i18n/client';
 import { IconBack } from './Icons';
 
 /**
@@ -31,6 +32,7 @@ export function NavTracker() {
  */
 export default function BackButton({ fallback = '/', onBack }: { fallback?: string; onBack?: () => boolean }) {
   const router = useRouter();
+  const { t } = useI18n();
 
   const goBack = () => {
     if (onBack?.()) return; // handled in-page (e.g. previous form step)
@@ -39,7 +41,7 @@ export default function BackButton({ fallback = '/', onBack }: { fallback?: stri
   };
 
   return (
-    <button type="button" className="ib" onClick={goBack} aria-label="ย้อนกลับ">
+    <button type="button" className="ib" onClick={goBack} aria-label={t.common.back}>
       <IconBack size={22} />
     </button>
   );

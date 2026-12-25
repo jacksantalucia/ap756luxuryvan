@@ -33,6 +33,7 @@ class VehicleResource extends JsonResource
             ],
             'amenities' => $this->amenities,
             'seat_layout' => $this->seat_layout,
+            'translations' => $this->resource->translations(),
         ];
     }
 }

@@ -1,5 +1,8 @@
+'use client';
+
 import type { CSSProperties } from 'react';
 import { roadCar, type RoadCar } from '@/lib/fleet';
+import { useI18n } from '@/lib/i18n/client';
 import type { TripStage } from '@/lib/tripStage';
 import { IconVan } from './Icons';
 import './trip-road.css';
@@ -24,6 +27,7 @@ function Wheel({ car, x }: { car: RoadCar; x: number }) {
  * That stop is wider than the others, so the car never covers two of them. `from` leaves out the first stops, for lists.
  */
 export default function TripRoad({ slug, stage, from = 0 }: { slug: string; stage: TripStage; from?: number }) {
+  const { t } = useI18n();
   if (stage.at === null) return null;
   const car = roadCar(slug);
   const steps = stage.steps.slice(from);
@@ -55,7 +59,7 @@ export default function TripRoad({ slug, stage, from = 0 }: { slug: string; stag
       </div>
       {/* The key starts the light again at every stop, in step with the ring of the stop it runs to. */}
       <div className="road-line" aria-hidden="true"><i />{!over && <b key={here} />}</div>
-      <ol className="road-stops" aria-label="การเดินทาง">
+      <ol className="road-stops" aria-label={t.stage.road}>
         {steps.map((s, i) => (
           <li key={i} className={`${s.state}${i === here ? ' here' : i === here + 1 ? ' next' : ''}`} style={{ '--i': i } as CSSProperties} aria-current={i === here ? 'step' : undefined}>
             <i className="road-dot" aria-hidden="true" />

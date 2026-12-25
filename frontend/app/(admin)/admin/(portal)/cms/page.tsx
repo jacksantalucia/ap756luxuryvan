@@ -7,6 +7,8 @@ import type { CmsItem, VehicleRow } from '@/lib/admin/types';
 import { IChevR, IEdit, IExternal, IPlus, ITrash } from '@/components/admin/icons';
 import { JourneyDefs, JourneyScenePreview } from '@/components/home/ThaiJourney';
 import type { JourneyStop } from '@/lib/journey';
+import { cleanTranslations, TranslationFields, translationsToSave } from '@/components/admin/TranslationFields';
+import type { Translations } from '@/lib/i18n/content';
 import { Badge, Empty, ErrorBox, Field, fieldErrors, Guard, Loading, Modal, PageHeader, useAction, useConfirm, useLoad } from '@/components/admin/ui';
 
 const TABS = [
@@ -146,13 +148,14 @@ function VehicleForm({ v, fleet, onClose, onSaved }: { v: VehicleRow | null; fle
 
   const save = () =>
     run(async () => {
-      const { id, slug, bookings_count, seats, ...rest } = f;
+      const { id, slug, bookings_count, seats, translations, ...rest } = f;
       void id; void slug; void bookings_count;
       const body = {
         ...rest,
         amenities: f.amenities.split('\n').map((a) => a.trim()).filter(Boolean),
         badge: f.badge || null,
         tagline: f.tagline || null,
+        ...translationsToSave(translations, src.translations),
         ...(layout !== 'keep' ? { layout_source: layout, seats } : {}),
       };
       try {
@@ -182,6 +185,19 @@ function VehicleForm({ v, fleet, onClose, onSaved }: { v: VehicleRow | null; fle
         <Field label="สิ่งอำนวยความสะดวก" hint="บรรทัดละ 1 รายการ"><textarea className="inp" value={f.amenities} onChange={(e) => set('amenities', e.target.value)} /></Field>
         {num('luggage', 'กระเป๋า (ใบ)')}
         {num('sort', 'ลำดับการแสดง')}
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <TranslationFields
+          value={f.translations}
+          onChange={(t) => set('translations', t)}
+          error={(k) => errs[`translations.${k}`]}
+          fields={[
+            { key: 'badge', label: 'ป้าย', thai: f.badge },
+            { key: 'tagline', label: 'คำโปรย', thai: f.tagline },
+            { key: 'description', label: 'รายละเอียด', thai: f.description, area: true },
+            { key: 'amenities', label: 'สิ่งอำนวยความสะดวก', thai: f.amenities.split('\n') },
+          ]}
+        />
       </div>
 
       <div className="divider" />
@@ -246,7 +262,7 @@ function VehicleForm({ v, fleet, onClose, onSaved }: { v: VehicleRow | null; fle
 
 type Settings = {
   contact: { phones: { label: string; tel: string }[]; facebook: string | null; line_id: string | null; line_url: string | null; whatsapp: string | null; wechat_id: string | null; email: string | null; address: string | null };
-  hero: { eyebrow: string | null; title: string | null; subtitle: string | null };
+  hero: { eyebrow: string | null; title: string | null; subtitle: string | null; translations?: Translations<{ eyebrow: string; title: string; subtitle: string }> };
   company: { legal_name: string | null; tax_id: string | null; address: string | null; vat_registered: boolean; vat_rate: number };
 };
 
@@ -262,7 +278,7 @@ function SiteSettings() {
 
   const c = f.contact;
   const setC = (k: keyof Settings['contact'], v: unknown) => setF({ ...f, contact: { ...c, [k]: v } });
-  const setH = (k: keyof Settings['hero'], v: string) => setF({ ...f, hero: { ...f.hero, [k]: v } });
+  const setH = (k: keyof Settings['hero'], v: unknown) => setF({ ...f, hero: { ...f.hero, [k]: v } });
   const setCo = (k: keyof Settings['company'], v: unknown) => setF({ ...f, company: { ...f.company, [k]: v } });
   const nul = (v: string | null) => (v && v.trim() ? v.trim() : null);
 
@@ -271,7 +287,7 @@ function SiteSettings() {
       try {
         const body: Settings = {
           contact: { ...c, facebook: nul(c.facebook), line_id: nul(c.line_id), line_url: nul(c.line_url), whatsapp: nul(c.whatsapp), wechat_id: nul(c.wechat_id), email: nul(c.email), address: nul(c.address), phones: c.phones.map((p) => ({ label: p.label.trim(), tel: p.tel.replace(/[^\d+]/g, '') })) },
-          hero: f.hero,
+          hero: { eyebrow: f.hero.eyebrow, title: f.hero.title, subtitle: f.hero.subtitle, ...translationsToSave(f.hero.translations, data?.hero.translations ?? f.hero.translations) },
           company: { ...f.company, tax_id: nul(f.company.tax_id), address: nul(f.company.address), legal_name: nul(f.company.legal_name) },
         };
         setF(await api.put<Settings>('/cms/settings', body));
@@ -310,6 +326,16 @@ function SiteSettings() {
         <Field label="หัวข้อหลัก"><input className="inp" value={f.hero.title ?? ''} onChange={(e) => setH('title', e.target.value)} /></Field>
         <Field label="คำอธิบาย" className="span2"><textarea className="inp" value={f.hero.subtitle ?? ''} onChange={(e) => setH('subtitle', e.target.value)} /></Field>
       </div>
+      <TranslationFields
+        value={f.hero.translations}
+        onChange={(t) => setH('translations', t)}
+        error={(k) => errs[`hero.translations.${k}`]}
+        fields={[
+          { key: 'eyebrow', label: 'หัวข้อเล็ก', thai: f.hero.eyebrow },
+          { key: 'title', label: 'หัวข้อหลัก', thai: f.hero.title },
+          { key: 'subtitle', label: 'คำอธิบาย', thai: f.hero.subtitle, area: true },
+        ]}
+      />
 
       <div className="divider" />
       <h3>ข้อมูลบริษัท (สำหรับรายงานภาษี)</h3>
@@ -367,6 +393,7 @@ function JourneySettings() {
               eyebrow: x.eyebrow?.trim() || null,
               desc: x.desc?.trim() || null,
               perks: x.perks.map((p) => p.trim()).filter(Boolean),
+              translations: cleanTranslations(x.translations),
             })),
           },
         };
@@ -420,6 +447,21 @@ function JourneySettings() {
               <Field label="จุดเด่น" className="span2" hint="บรรทัดละ 1 ข้อ ไม่เกิน 4 ข้อ" error={err(i, 'perks') ?? Object.entries(errs).find(([k]) => k.startsWith(`thai_journey.scenes.${i}.perks.`))?.[1]}>
                 <textarea className="inp" rows={3} value={x.perks.join('\n')} onChange={(e) => setScene(i, { perks: e.target.value.split('\n').slice(0, 4) })} />
               </Field>
+              <div className="span2">
+                <TranslationFields
+                  value={x.translations}
+                  onChange={(t) => setScene(i, { translations: t })}
+                  error={(k) => err(i, `translations.${k}`)}
+                  fields={[
+                    { key: 'city', label: 'ชื่อจังหวัด', thai: x.city },
+                    { key: 'km', label: 'ระยะทาง', thai: x.km },
+                    { key: 'eyebrow', label: 'หัวข้อเล็ก', thai: x.eyebrow },
+                    { key: 'title', label: 'หัวข้อ', thai: x.title },
+                    { key: 'desc', label: 'คำอธิบาย', thai: x.desc, area: true },
+                    { key: 'perks', label: 'จุดเด่น', thai: x.perks },
+                  ]}
+                />
+              </div>
             </div>
           </div>
         ))}
@@ -489,6 +531,7 @@ function ItemForm({ type, item, onClose, onSaved }: { type: CmsItem['type']; ite
     ends_at: toLocalInput(item?.ends_at ?? null),
     is_published: item?.is_published ?? true,
     sort: item?.sort ?? 0,
+    translations: item?.translations,
   });
   const [errs, setErrs] = useState<Record<string, string>>({});
   const { busy, run } = useAction();
@@ -498,9 +541,11 @@ function ItemForm({ type, item, onClose, onSaved }: { type: CmsItem['type']; ite
 
   const save = () =>
     run(async () => {
+      const { translations, ...texts } = f;
       const body = {
         type,
-        ...f,
+        ...texts,
+        ...translationsToSave(translations, item?.translations),
         body: f.body || null,
         link_url: f.link_url || null,
         image_url: f.image_url || null,
@@ -537,6 +582,15 @@ function ItemForm({ type, item, onClose, onSaved }: { type: CmsItem['type']; ite
       <div className="stack">
         <Field label={isFaq ? 'คำถาม *' : 'หัวข้อ *'} error={errs.title} hint={type === 'promotion' ? 'ใส่ราคาหรือส่วนลดในหัวข้อ เช่น “เริ่ม ฿3,100” จะขึ้นตัวใหญ่บนหางตั๋ว และพิมพ์ชื่อรุ่นรถเพื่อให้ขึ้นรูปรุ่นนั้น' : undefined}><input className="inp" value={f.title} onChange={(e) => set('title', e.target.value)} /></Field>
         <Field label={isFaq ? 'คำตอบ' : 'รายละเอียด'} error={errs.body}><textarea className="inp" value={f.body} onChange={(e) => set('body', e.target.value)} /></Field>
+        <TranslationFields
+          value={f.translations}
+          onChange={(t) => set('translations', t)}
+          error={(k) => errs[`translations.${k}`]}
+          fields={[
+            { key: 'title', label: isFaq ? 'คำถาม' : 'หัวข้อ', thai: f.title, example: type === 'promotion' ? { en: 'from ฿3,100', zh: '฿3,100 起' } : undefined },
+            { key: 'body', label: isFaq ? 'คำตอบ' : 'รายละเอียด', thai: f.body, area: true },
+          ]}
+        />
         {!isFaq && (
           <div className="grid2">
             <Field label="ลิงก์เมื่อกด" error={errs.link_url} hint="เช่น /booking หรือ https://..."><input className="inp" value={f.link_url} onChange={(e) => set('link_url', e.target.value)} /></Field>

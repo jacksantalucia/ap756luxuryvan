@@ -5,16 +5,19 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import BookingUnlock from '@/components/BookingUnlock';
 import BookingView from '@/components/BookingView';
 import { api, ApiError } from '@/lib/api';
+import { useI18n } from '@/lib/i18n/client';
+import { fill } from '@/lib/i18n/text';
 import { forgetTrip, keyFor, saveTrip } from '@/lib/myTrips';
 import { isNear } from '@/lib/tripStage';
 import type { Booking } from '@/lib/types';
 import { useRefresh } from '@/lib/useRefresh';
 
 function BookingStatus({ code }: { code: string }) {
+  const { t: { status: t, common } } = useI18n();
   const params = useSearchParams();
   const returnedFromPayment = params.has('payment');
   const [b, setB] = useState<Booking | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
   const [locked, setLocked] = useState(false);
   const key = useRef('');
@@ -32,7 +35,7 @@ function BookingStatus({ code }: { code: string }) {
     key.current ||= keyFor(code);
     const data = await api.booking(code, key.current);
     setB(data);
-    setError('');
+    setError(false);
     saveTrip(data);
     return data;
   };
@@ -55,7 +58,7 @@ function BookingStatus({ code }: { code: string }) {
         }
       } catch (e) {
         if (isLocked(e)) return;
-        setError('โหลดข้อมูลไม่สำเร็จ กำลังลองใหม่…');
+        setError(true);
         if (polls.current++ < 30) timer = setTimeout(load, 4000);
       }
     };
@@ -77,20 +80,21 @@ function BookingStatus({ code }: { code: string }) {
     );
   }
 
-  if (error && !b) return <div className="container page-pad"><p className="err">{error}</p></div>;
-  if (!b) return <div className="container page-pad mut">กำลังโหลด…</div>;
+  if (error && !b) return <div className="container page-pad"><p className="err">{t.loadFailed}</p></div>;
+  if (!b) return <div className="container page-pad mut">{common.loading}</div>;
 
   const failed = b.outstanding > 0 && b.payments?.some((p) => String(p.id) === paymentId && ['failed', 'expired'].includes(p.status));
-  const note = unconfirmed && gaveUp ? <div className="alert">ยังไม่ได้รับยืนยันการชำระเงิน หากชำระแล้วกรุณาติดต่อทีมงานพร้อมหมายเลขการจอง {b.code}</div>
-    : failed ? <div className="alert">การชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>
+  const note = unconfirmed && gaveUp ? <div className="alert">{fill(t.noAnswer, { code: b.code })}</div>
+    : failed ? <div className="alert">{t.failed}</div>
     : null;
 
   return <BookingView b={b} checking={checking} note={note} />;
 }
 
 export default function BookingStatusPage({ params }: { params: { code: string } }) {
+  const { t } = useI18n();
   return (
-    <Suspense fallback={<div className="container page-pad mut">กำลังโหลด…</div>}>
+    <Suspense fallback={<div className="container page-pad mut">{t.common.loading}</div>}>
       <BookingStatus code={params.code} />
     </Suspense>
   );

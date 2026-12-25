@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'perm' => \App\Http\Middleware\RequirePermission::class,
             'driver' => \App\Http\Middleware\DriverAuthenticate::class,
         ]);
-        $middleware->api(append: [\App\Http\Middleware\SingleValueFilters::class]);
+        $middleware->api(append: [\App\Http\Middleware\SingleValueFilters::class], prepend: [\App\Http\Middleware\UseSiteLanguage::class]);
 
         // Who is asking is checked before the record is looked up. Otherwise a stranger could tell from the answer
         // (401 or 404) which booking numbers exist.
@@ -38,18 +38,18 @@ return Application::configure(basePath: dirname(__DIR__))
         // Plain messages for visitors instead of framework text (which also names internal classes).
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
             if ($request->is('api/*') && ($e->getMessage() === '' || $e->getPrevious() instanceof ModelNotFoundException || str_starts_with($e->getMessage(), 'The route'))) {
-                return response()->json(['message' => 'ไม่พบข้อมูลที่ต้องการ'], 404);
+                return response()->json(['message' => __('ไม่พบข้อมูลที่ต้องการ')], 404);
             }
         });
         // "abc" or a number too large where the database expects an id: there is no such record.
         $exceptions->render(function (QueryException $e, Request $request) {
             if ($request->is('api/*') && in_array($e->getCode(), ['22P02', '22003'], true)) {
-                return response()->json(['message' => 'ไม่พบข้อมูลที่ต้องการ'], 404);
+                return response()->json(['message' => __('ไม่พบข้อมูลที่ต้องการ')], 404);
             }
         });
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
             if ($request->is('api/*')) {
-                return response()->json(['message' => 'ทำรายการถี่เกินไป กรุณารอสักครู่แล้วลองใหม่'], 429, $e->getHeaders());
+                return response()->json(['message' => __('ทำรายการถี่เกินไป กรุณารอสักครู่แล้วลองใหม่')], 429, $e->getHeaders());
             }
         });
     })->create();

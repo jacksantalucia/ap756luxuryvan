@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { useI18n } from '@/lib/i18n/client';
+import { fill, rich } from '@/lib/i18n/text';
 import { googleMapsPinUrl, googleMapsSearchUrl, parseMapsLinkLocally } from '@/lib/maps';
 import type { LatLng } from '@/lib/types';
 import { IconCheck, IconExternal, IconLocate, IconPin } from './Icons';
@@ -43,6 +45,7 @@ export default function LocationField({
   kind: 'pickup' | 'dropoff';
   error?: string;
 }) {
+  const { t: { location: t } } = useI18n();
   const [open, setOpen] = useState(Boolean(value.mapUrl) && !value.preset);
   const [status, setStatus] = useState<'idle' | 'resolving' | 'error'>('idle');
   const [msg, setMsg] = useState('');
@@ -79,11 +82,7 @@ export default function LocationField({
     } catch (e) {
       onChange({ ...latest.current, mapUrl: link, coords: null, approximate: false, preset: undefined });
       setStatus('error');
-      setMsg(
-        e instanceof ApiError
-          ? e.message
-          : 'เชื่อมต่อระบบอ่านพิกัดไม่ได้ ระบบจะใช้ที่อยู่ที่พิมพ์ไว้แทน หรือกด "ใช้ตำแหน่งปัจจุบัน"',
-      );
+      setMsg((e instanceof ApiError && e.message) || t.unreachable);
     }
   };
 
@@ -93,13 +92,13 @@ export default function LocationField({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const coords = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) };
-        onChange({ address: latest.current.address || 'ตำแหน่งปัจจุบันของฉัน', mapUrl: googleMapsPinUrl(coords), coords });
+        onChange({ address: latest.current.address || t.here, mapUrl: googleMapsPinUrl(coords), coords });
         setOpen(true);
         setStatus('idle');
       },
       () => {
         setStatus('error');
-        setMsg('ไม่สามารถเข้าถึงตำแหน่งได้ กรุณาอนุญาตการเข้าถึงตำแหน่ง');
+        setMsg(t.denied);
       },
       { enableHighAccuracy: true, timeout: 10000 },
     );
@@ -122,20 +121,20 @@ export default function LocationField({
           placeholder={placeholder}
           autoComplete="street-address"
         />
-        {value.coords && <span className="pin-ok" title="ปักหมุดแล้ว"><IconCheck size={16} /></span>}
+        {value.coords && <span className="pin-ok" title={t.pinned}><IconCheck size={16} /></span>}
       </div>
       {error && <p className="err">{error}</p>}
       {kind === 'dropoff' && value.preset && value.address.trim() === value.preset && (
-        <p className="mut xs">เพิ่มชื่อโรงแรมหรือที่อยู่ต่อท้าย คนขับจะได้ไปส่งถูกจุด</p>
+        <p className="mut xs">{t.addHotel}</p>
       )}
 
       <div className="loc-actions">
         <button type="button" className="linkbtn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          <IconPin size={14} /> {value.coords ? 'แก้ไขหมุด Google Maps' : 'ปักหมุดด้วย Google Maps'}
+          <IconPin size={14} /> {value.coords ? t.editPin : t.addPin}
         </button>
         {kind === 'pickup' && (
           <button type="button" className="linkbtn" onClick={useMyLocation}>
-            <IconLocate size={14} /> ใช้ตำแหน่งปัจจุบัน
+            <IconLocate size={14} /> {t.useHere}
           </button>
         )}
       </div>
@@ -143,18 +142,18 @@ export default function LocationField({
       {open && (
         <div className="loc-panel">
           <ol className="loc-howto mut xs">
-            <li>กด <b>เปิด Google Maps</b> แล้วปักหมุดตำแหน่งที่ต้องการ</li>
-            <li>กด <b>แชร์</b> → <b>คัดลอกลิงก์</b></li>
-            <li>กลับมาวางลิงก์ในช่องด้านล่าง</li>
+            <li>{rich(t.how1)}</li>
+            <li>{rich(t.how2)}</li>
+            <li>{rich(t.how3)}</li>
           </ol>
           <a className="btn g btn-sm" href={googleMapsSearchUrl(value.address)} target="_blank" rel="noopener noreferrer">
-            <IconExternal size={16} /> เปิด Google Maps
+            <IconExternal size={16} /> {t.openMaps}
           </a>
           <div className="fld fld-sm">
             <input
               key={value.preset ?? ''}
-              aria-label={`ลิงก์ Google Maps ${label}`}
-              placeholder="วางลิงก์ เช่น https://maps.app.goo.gl/…"
+              aria-label={fill(t.link, { name: label })}
+              placeholder={t.paste}
               defaultValue={value.mapUrl}
               inputMode="url"
               onBlur={(e) => resolve(e.target.value)}
@@ -164,13 +163,13 @@ export default function LocationField({
               }}
             />
           </div>
-          {status === 'resolving' && <p className="mut xs">กำลังอ่านพิกัด…</p>}
+          {status === 'resolving' && <p className="mut xs">{t.reading}</p>}
           {status === 'error' && <p className="err">{msg}</p>}
           {value.coords && (
             <a className="pin-preview" href={googleMapsPinUrl(value.coords)} target="_blank" rel="noopener noreferrer">
               <span className="pin-dot" />
               <span>
-                {value.approximate ? 'ตำแหน่งโดยประมาณจากชื่อสถานที่' : 'ปักหมุดแล้ว'} · {value.coords.lat.toFixed(5)}, {value.coords.lng.toFixed(5)}
+                {value.approximate ? t.approximate : t.pinned} · {value.coords.lat.toFixed(5)}, {value.coords.lng.toFixed(5)}
               </span>
               <IconExternal size={14} />
             </a>
