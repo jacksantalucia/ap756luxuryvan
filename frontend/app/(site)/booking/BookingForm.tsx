@@ -475,6 +475,7 @@ export default function BookingForm() {
                 '฿—'
               )}
             </div>
+            <div className="mut xs">ยังไม่รวมค่าทางด่วน (คิดตามจริง)</div>
             {headlineQuote?.q.notes?.[0] && <div className="mut xs">{headlineQuote.q.notes[0]}</div>}
           </div>
           {headlineQuote?.q.distance_km ? <span className="km">~{headlineQuote.q.distance_km} กม.</span> : null}

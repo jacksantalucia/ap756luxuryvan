@@ -191,7 +191,7 @@ class DemoDataSeeder extends Seeder
         // CMS
         if (CmsItem::count() === 0) {
             CmsItem::create(['type' => 'announcement', 'title' => 'รับจองล่วงหน้าช่วงปีใหม่แล้ววันนี้', 'body' => 'จองก่อน 20 ธ.ค. รับส่วนลด 5% สำหรับทริปต่างจังหวัด', 'link_url' => '/booking', 'sort' => 1]);
-            CmsItem::create(['type' => 'promotion', 'title' => 'รับส่งสุวรรณภูมิ เริ่ม ฿3,100', 'body' => 'Toyota ALPHARD 30 พร้อมคนขับ รวมค่าทางด่วน', 'link_url' => '/booking?service=airport', 'sort' => 1]);
+            CmsItem::create(['type' => 'promotion', 'title' => 'รับส่งสุวรรณภูมิ เริ่ม ฿3,100', 'body' => 'Toyota ALPHARD 30 พร้อมคนขับ ค่าทางด่วนตามจริง', 'link_url' => '/booking?service=airport', 'sort' => 1]);
             $faqs = [
                 ['ราคารวมค่าน้ำมันและค่าทางด่วนหรือไม่?', 'ราคารวมคนขับและน้ำมันแล้ว ค่าทางด่วนและที่จอดรถตามจริง ยกเว้นแพ็กเกจที่ระบุว่ารวม'],
                 ['ต้องจองล่วงหน้ากี่วัน?', 'แนะนำอย่างน้อย 1 วัน ช่วงเทศกาลควรจองล่วงหน้า 3-7 วัน'],
