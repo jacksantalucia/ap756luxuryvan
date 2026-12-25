@@ -535,7 +535,7 @@ function ItemForm({ type, item, onClose, onSaved }: { type: CmsItem['type']; ite
       }
     >
       <div className="stack">
-        <Field label={isFaq ? 'คำถาม *' : 'หัวข้อ *'} error={errs.title}><input className="inp" value={f.title} onChange={(e) => set('title', e.target.value)} /></Field>
+        <Field label={isFaq ? 'คำถาม *' : 'หัวข้อ *'} error={errs.title} hint={type === 'promotion' ? 'ใส่ราคาหรือส่วนลดในหัวข้อ เช่น “เริ่ม ฿3,100” จะขึ้นตัวใหญ่บนหางตั๋ว และพิมพ์ชื่อรุ่นรถเพื่อให้ขึ้นรูปรุ่นนั้น' : undefined}><input className="inp" value={f.title} onChange={(e) => set('title', e.target.value)} /></Field>
         <Field label={isFaq ? 'คำตอบ' : 'รายละเอียด'} error={errs.body}><textarea className="inp" value={f.body} onChange={(e) => set('body', e.target.value)} /></Field>
         {!isFaq && (
           <div className="grid2">

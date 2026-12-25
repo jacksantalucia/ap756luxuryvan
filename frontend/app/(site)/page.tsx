@@ -8,9 +8,11 @@ import HnMotion from '@/components/home-next/HnMotion';
 import Services from '@/components/home-next/Services';
 import TripBar from '@/components/home-next/TripBar';
 import { IconCard, IconNext, IconQr } from '@/components/Icons';
+import PromoTickets from '@/components/promo/PromoTickets';
 import TripStrip from '@/components/TripStrip';
 import VehicleCard from '@/components/VehicleCard';
 import { getFleet, getSiteContent } from '@/lib/serverData';
+import { readPromo } from '@/lib/promo';
 import { destinationsFrom } from '@/lib/routes';
 import { site } from '@/lib/site';
 import { safeHref } from '@/lib/siteContent';
@@ -137,31 +139,8 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* PROMOTIONS (CMS) */}
-      {content.promotions.length > 0 && (
-        <section className="section container">
-          <div className="sec-head">
-            <span className="eyebrow"><i /> โปรโมชั่น</span>
-            <h2>ข้อเสนอพิเศษ</h2>
-          </div>
-          <div className="grid-3">
-            {content.promotions.map((p) => {
-              const href = safeHref(p.link_url) ?? '/booking';
-              return (
-                <Link key={p.id} href={href} className="card promo">
-                  {p.image_url && safeHref(p.image_url) && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={safeHref(p.image_url)} alt="" className="promo-img" loading="lazy" />
-                  )}
-                  <h3>{p.title}</h3>
-                  {p.body && <p className="mut small">{p.body}</p>}
-                  <span className="rd small svc-link">ดูรายละเอียด <IconNext size={14} /></span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      {/* PROMOTIONS (CMS): tickets to tear off */}
+      <PromoTickets promos={content.promotions.map((p) => readPromo(p, fleet))} />
 
       {/* FAQ (CMS) */}
       {content.faqs.length > 0 && (
