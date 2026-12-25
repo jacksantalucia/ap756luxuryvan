@@ -24,7 +24,8 @@ class AgentController extends Controller
         if (! Setting::get('agent_program')['enabled']) {
             return response()->json(['message' => 'ขณะนี้ปิดรับสมัคร agent'], 422);
         }
-        $request->merge(['phone' => Agent::phoneKey($request->input('phone'))]);
+        $phone = $request->input('phone');
+        $request->merge(['phone' => is_string($phone) ? Agent::phoneKey($phone) : null]);
         $data = $request->validate([
             'type' => ['required', Rule::in(['person', 'company'])],
             'name' => ['required', 'string', 'min:2', 'max:150'],

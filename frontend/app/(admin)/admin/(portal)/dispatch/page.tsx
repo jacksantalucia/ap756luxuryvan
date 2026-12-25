@@ -3,7 +3,7 @@
 import { ap } from '@/lib/admin/paths';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, qs } from '@/lib/admin/api';
 import { addDays, DRIVER_STATUS, fmtTime, ymd } from '@/lib/admin/format';
 import type { Driver, Order } from '@/lib/admin/types';
@@ -40,6 +40,17 @@ function Dispatch() {
 
   const cols = useMemo(() => Array.from({ length: days }, (_, i) => ymd(addDays(start, i))), [start, days]);
   const today = ymd(new Date());
+
+  // The week starts on Monday: on a phone, start at today's jobs instead of a day that has passed.
+  const calRef = useRef<HTMLDivElement>(null);
+  const ready = !!data;
+  useEffect(() => {
+    const cal = calRef.current;
+    const col = cal?.querySelector('.cal-head .today')?.getBoundingClientRect();
+    if (!cal || !col) return;
+    const box = cal.getBoundingClientRect();
+    if (col.right > box.right) cal.scrollLeft += col.left - box.left - (cal.querySelector('.cal-head > div')?.clientWidth ?? 0);
+  }, [ready, from, days]);
 
   const cell = useMemo(() => {
     const m = new Map<string, Order[]>();
@@ -109,7 +120,7 @@ function Dispatch() {
       ) : !data ? (
         <Loading />
       ) : (
-        <div className="cal cal-scroll" style={{ ['--days' as string]: days, opacity: loading ? 0.6 : 1 }}>
+        <div ref={calRef} className="cal cal-scroll" style={{ ['--days' as string]: days, opacity: loading ? 0.6 : 1 }}>
           <div className="cal-head">
             <div>คนขับ</div>
             {cols.map((c) => {

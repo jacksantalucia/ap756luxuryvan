@@ -101,8 +101,11 @@ class OmniController extends Controller
         if ($conversation->customer_id) {
             $bookings = Booking::with('vehicle:id,brand,model,slug', 'driver:id,name')->where('customer_id', $conversation->customer_id)
                 ->latest('pickup_at')->limit(8)->get();
-        } elseif ($conversation->booking_id) {
-            $bookings = Booking::with('vehicle:id,brand,model,slug', 'driver:id,name')->whereKey($conversation->booking_id)->get();
+        } else {
+            // Not linked to a customer yet: the bookings made in this chat.
+            $bookings = Booking::with('vehicle:id,brand,model,slug', 'driver:id,name')
+                ->where(fn ($q) => $q->where('conversation_id', $conversation->id)->when($conversation->booking_id, fn ($w, $id) => $w->orWhere('id', $id)))
+                ->latest('pickup_at')->limit(8)->get();
         }
 
         return response()->json([

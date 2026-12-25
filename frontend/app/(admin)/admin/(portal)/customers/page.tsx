@@ -61,7 +61,7 @@ function Customers() {
               {Object.entries(TIER).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
             <select className="inp" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="เรียงตาม">
-              <option value="recent">เดินทางล่าสุด</option>
+              <option value="recent">วันเดินทางล่าสุด</option>
               <option value="value">ยอดใช้บริการสูงสุด</option>
               <option value="new">ลูกค้าใหม่ล่าสุด</option>
             </select>
@@ -82,7 +82,7 @@ function Customers() {
                     <th>ระดับ</th>
                     <th className="num">จำนวนจอง</th>
                     <th className="num">ยอดใช้บริการ</th>
-                    <th>เดินทางล่าสุด</th>
+                    <th>ทริปล่าสุดที่จอง</th>
                   </tr>
                 </thead>
                 <tbody style={{ opacity: loading ? 0.5 : 1 }}>

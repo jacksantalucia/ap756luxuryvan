@@ -1,0 +1,8 @@
+# Built inside the image; the copies on this machine are for Windows.
+node_modules
+.next
+out
+*.tsbuildinfo
+# Local secrets: Docker gets these values from docker-compose.yml instead.
+.env.local
+.env*.local

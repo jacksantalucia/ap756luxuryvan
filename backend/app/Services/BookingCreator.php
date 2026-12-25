@@ -36,8 +36,9 @@ class BookingCreator
         $from = filled($data['pickup_map_url'] ?? null) ? $this->maps->parse($data['pickup_map_url']) : null;
         $to = filled($data['dropoff_map_url'] ?? null) ? $this->maps->parse($data['dropoff_map_url']) : null;
 
-        $pickupAt = Carbon::parse($data['pickup_at']);
-        $returnAt = $data['rental_type'] === 'transfer' || empty($data['return_at']) ? null : Carbon::parse($data['return_at']);
+        // Thai time whatever offset was sent: it is stored without one, and the night surcharge depends on the hour.
+        $pickupAt = Carbon::parse($data['pickup_at'])->timezone(config('app.timezone'));
+        $returnAt = $data['rental_type'] === 'transfer' || empty($data['return_at']) ? null : Carbon::parse($data['return_at'])->timezone(config('app.timezone'));
 
         $quote = $this->pricing->estimate($vehicle, $data['rental_type'], $data['service_type'], $pickupAt, $returnAt, $from, $to);
 

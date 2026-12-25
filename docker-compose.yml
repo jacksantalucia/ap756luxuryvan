@@ -5,7 +5,8 @@ services:
       POSTGRES_DB: ap756_luxury_van
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    ports: ["5432:5432"]
+    # Only this machine: the password above is a default one, so the database must never face the internet.
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]

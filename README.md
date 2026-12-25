@@ -51,7 +51,7 @@ docker compose up --build
 
 ### แบบที่ 2: รันแยกเอง
 
-ต้องมี PHP 8.3+ (extension `pdo_pgsql`, `openssl`, `mbstring`, `curl`, `fileinfo`), Composer, Node.js 20+, PostgreSQL
+ต้องมี PHP 8.3+ (extension `pdo_pgsql`, `openssl`, `mbstring`, `curl`, `fileinfo`, `gd`, `zip`), Composer, Node.js 20+, PostgreSQL
 
 ```powershell
 # Backend
@@ -103,6 +103,9 @@ npm run dev                  # http://localhost:3000
 - `frontend/lib/site.ts`: ลิงก์ Facebook page, LINE OA ID, WeChat ID (ตอนนี้เป็นค่าชั่วคราว ระบุ `TODO`)
 - อัตราค่าบริการในตาราง `vehicles`
 - คีย์ Beam production
+- `backend/.env`: `APP_ENV=production`, `APP_DEBUG=false` (ถ้ายังเป็น `local` และไม่มีคีย์ Beam ใครก็กด "จ่ายเงิน" ในหน้าจำลองได้) และเปลี่ยนรหัสผ่านฐานข้อมูล
+- เปิดเว็บและ API ผ่าน HTTPS และใส่ IP ของ reverse proxy ใน `TRUSTED_PROXIES`
+- เปิด scheduler (`php artisan schedule:run` ทุกนาที) และสำรองฐานข้อมูลกับ `storage/app` ทุกวัน
 
 ## ระบบหลังบ้าน (Back Office) — path ลับ
 

@@ -17,6 +17,9 @@ class JobOffers
 {
     public function offer(Booking $booking, ?Driver $driver): void
     {
+        if ($booking->driver_id !== $driver?->id) {
+            DriverRules::endRunningTrip($booking); // for the driver who had it until now
+        }
         if (! $driver) {
             $booking->update(['driver_id' => null, 'assigned_at' => null, 'driver_response' => null, 'offer_expires_at' => null]);
 

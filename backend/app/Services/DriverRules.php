@@ -53,14 +53,22 @@ class DriverRules
         // Another trip of the same day still running: the day stays open until that one closes.
         $stillOpen = Booking::where('driver_id', $b->driver_id)->where('id', '!=', $b->id)
             ->whereBetween('pickup_at', [$last->copy()->startOfDay(), $last->copy()->endOfDay()])
-            ->whereIn('trip_status', self::RUNNING)->exists();
+            ->whereIn('status', Booking::ACTIVE_STATUSES)->whereIn('trip_status', self::RUNNING)->exists();
         if ($stillOpen) {
             $day->save();
 
             return;
         }
-        $day->clock_out = now();
+        $day->clock_out = now()->max($day->clock_in); // ended before the pick-up time: no work time
         self::settle($day, $b->rental_type === 'daily')->save();
+    }
+
+    /** The office cancelled or completed a trip that was under way, or gave it to another driver: the driver's work on it ends now. */
+    public static function endRunningTrip(Booking $b): void
+    {
+        if (in_array($b->trip_status, self::RUNNING, true)) {
+            self::syncTrip($b, 'closed');
+        }
     }
 
     /**

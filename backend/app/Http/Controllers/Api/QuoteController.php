@@ -17,8 +17,8 @@ class QuoteController extends Controller
     public function store(QuoteRequest $request, PricingService $pricing)
     {
         $data = $request->validated();
-        $pickupAt = Carbon::parse($data['pickup_at']);
-        $returnAt = isset($data['return_at']) ? Carbon::parse($data['return_at']) : null;
+        $pickupAt = Carbon::parse($data['pickup_at'])->timezone(config('app.timezone'));
+        $returnAt = isset($data['return_at']) ? Carbon::parse($data['return_at'])->timezone(config('app.timezone')) : null;
 
         $vehicles = Vehicle::where('is_active', true)
             ->when($data['vehicle'] ?? null, fn ($q, $slug) => $q->where('slug', $slug))

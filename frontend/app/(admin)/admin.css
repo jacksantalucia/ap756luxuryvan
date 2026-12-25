@@ -356,14 +356,16 @@ a.li:hover { background: var(--row-hover-red); }
 /* ---------- Dispatch calendar ---------- */
 .cal { display: grid; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
 .cal-scroll { overflow-x: auto; }
-.cal-head, .cal-row { display: grid; grid-template-columns: 190px repeat(var(--days), minmax(132px, 1fr)); min-width: calc(190px + var(--days) * 132px); }
+.cal { --names: 190px; }
+.cal-head, .cal-row { display: grid; grid-template-columns: var(--names) repeat(var(--days), minmax(132px, 1fr)); min-width: calc(var(--names) + var(--days) * 132px); }
+@media (max-width: 640px) { .cal { --names: 118px; } }
 .cal-head > div { padding: 10px 10px; border-bottom: 1px solid var(--line); background: var(--surface-solid); font-size: 12px; color: var(--ink-2); font-weight: 500; }
 .cal-head .today { color: var(--red); background: var(--red-soft); }
 .cal-row > div { border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); padding: 6px; min-height: 64px; display: flex; flex-direction: column; gap: 6px; }
 .cal-row > div:first-child { border-left: 0; padding: 10px; background: var(--surface-solid); position: sticky; left: 0; z-index: 2; }
 .cal-head > div:first-child { position: sticky; left: 0; z-index: 3; }
 .cal-row.unassigned > div { background: var(--row-hover-red); }
-.cal-row.unassigned > div:first-child { background: var(--red-soft); }
+.cal-row.unassigned > div:first-child { background: linear-gradient(var(--red-soft), var(--red-soft)), var(--surface-solid); }
 .cal-row:last-child > div { border-bottom: 0; }
 .cal-row .is-today { background: var(--row-hover-red); }
 .job {
@@ -467,7 +469,7 @@ a.li:hover { background: var(--row-hover-red); }
 .ib-item .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ib-item .pv { color: var(--ink-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ib-item.unread .pv { color: var(--ink); font-weight: 600; }
-.ib-item .when { font-size: 11px; color: var(--muted); white-space: nowrap; text-align: right; }
+.ib-item .when { width: auto; padding: 0; border-radius: 0; background: none; font-size: 11px; color: var(--muted); white-space: nowrap; text-align: right; }
 .ib-item .dot { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--red); color: #fff; font-size: 11px; font-weight: 600; margin-top: 4px; }
 .ch-av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; position: relative; flex: none; }
 .ch-av small { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-radius: 50%; border: 2px solid var(--surface-solid); font-size: 8px; display: grid; place-items: center; }

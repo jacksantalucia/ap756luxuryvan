@@ -260,4 +260,65 @@ class DriverPortalTest extends TestCase
         }
         $this->postJson('/api/driver/auth/login', ['phone' => '0812345678', 'password' => 'Drive2026ok'])->assertStatus(429);
     }
+
+    public function test_the_office_ending_a_running_trip_ends_the_work_day(): void
+    {
+        [$driver, $token] = $this->driverWithAccount();
+        $this->travelTo(now('Asia/Bangkok')->setTime(14, 0));
+        $first = $this->booking(['driver_id' => $driver->id, 'driver_response' => 'accepted', 'pickup_at' => now()->setTime(9, 0), 'distance_km' => 20]);
+        $second = $this->booking(['driver_id' => $driver->id, 'driver_response' => 'accepted', 'pickup_at' => now()->setTime(13, 0), 'distance_km' => 20]);
+        foreach ([$first, $second] as $job) {
+            $this->asDriver($token)->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'started'])->assertOk();
+        }
+        $this->flushHeaders();
+        $admin = $this->adminToken('manager');
+
+        // The first is cancelled on the way: the other one is still running, so the day stays open.
+        $this->asAdmin($admin)->postJson("/api/admin/orders/{$first->code}/status", ['status' => 'cancelled', 'reason' => 'ลูกค้ายกเลิก'])->assertOk();
+        $this->assertSame('open', WorkDay::first()->status);
+
+        // The office completes the other: the cancelled trip must not keep the day open.
+        $this->asAdmin($admin)->postJson("/api/admin/orders/{$second->code}/status", ['status' => 'completed'])->assertOk();
+        $day = WorkDay::first();
+        $this->assertNotNull($day->clock_out);
+        $this->assertSame(300, $day->regular_minutes); // 09:00–14:00
+        $this->assertNotSame('open', $day->status);
+    }
+
+    public function test_a_trip_given_to_another_driver_ends_the_first_drivers_day(): void
+    {
+        [$driver, $token] = $this->driverWithAccount();
+        $this->travelTo(now('Asia/Bangkok')->setTime(14, 0));
+        $job = $this->booking(['driver_id' => $driver->id, 'driver_response' => 'accepted', 'pickup_at' => now()->setTime(12, 0), 'distance_km' => 20]);
+        $this->asDriver($token)->postJson("/api/driver/jobs/{$job->code}/status", ['status' => 'started'])->assertOk();
+        $this->flushHeaders();
+        $other = Driver::create(['name' => 'คนใหม่', 'phone' => '0877777777', 'status' => 'active', 'languages' => []]);
+        $this->asAdmin($this->adminToken('manager'))->postJson("/api/admin/dispatch/{$job->code}/assign", ['driver_id' => $other->id])->assertOk();
+
+        $this->assertSame(120, WorkDay::where('driver_id', $driver->id)->first()->regular_minutes);
+        $this->assertSame($other->id, $job->fresh()->driver_id);
+    }
+
+    public function test_phone_numbers_are_saved_the_way_drivers_sign_in(): void
+    {
+        [$driver] = $this->driverWithAccount();
+        $admin = $this->adminToken('manager');
+        $new = ['name' => 'คนขับใหม่', 'phone' => '+66 86 222 3333', 'status' => 'active', 'languages' => []];
+        $id = $this->asAdmin($admin)->postJson('/api/admin/drivers', $new)->assertCreated()->assertJsonPath('driver.phone', '0862223333')->json('driver.id');
+        $temp = $this->asAdmin($admin)->postJson("/api/admin/drivers/{$id}/account")->assertOk()->json('temporary_password');
+
+        // A second account may not take over the number of another one.
+        $this->asAdmin($admin)->putJson("/api/admin/drivers/{$id}", ['phone' => $driver->phone] + $new)->assertStatus(422);
+        $this->flushHeaders();
+        $this->postJson('/api/driver/auth/login', ['phone' => '086-222-3333', 'password' => $temp])->assertOk();
+    }
+
+    public function test_photo_time_is_thai_time(): void
+    {
+        [$driver, $token] = $this->driverWithAccount();
+        $job = $this->booking(['driver_id' => $driver->id, 'driver_response' => 'accepted', 'trip_status' => 'started']);
+        $at = now()->subMinute()->startOfSecond();
+        $this->asDriver($token)->post("/api/driver/jobs/{$job->code}/media", ['kind' => 'fuel', 'file' => UploadedFile::fake()->image('p.jpg', 800, 600), 'taken_at' => $at->copy()->utc()->toIso8601ZuluString()], ['Accept' => 'application/json'])->assertSuccessful();
+        $this->assertTrue(\App\Models\TripMedia::first()->taken_at->eq($at));
+    }
 }

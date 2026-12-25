@@ -5,6 +5,15 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { baht } from '@/lib/pricing';
 
+/** Read the way the browser will read it: "/\\other.com" looks like one of our paths but opens another site. */
+function sameSite(url: string, origin: string): boolean {
+  try {
+    return new URL(url, origin).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * DEV ONLY: stands in for Beam's hosted checkout when the API runs without
  * Beam credentials (mock mode). No money moves.
@@ -27,7 +36,7 @@ function MockCheckout() {
   // Read the origin after mount so server and first client render match (no hydration warning).
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
-  const safeReturn = (origin && ret.startsWith(origin + '/')) || (ret.startsWith('/') && !ret.startsWith('//')) ? ret : '/';
+  const safeReturn = origin && sameSite(ret, origin) ? ret : '/';
 
   const complete = async () => {
     setBusy(true);
@@ -42,7 +51,7 @@ function MockCheckout() {
 
   return (
     <div className="container page-pad col gap-14 mock">
-      <div className="alert warn">โหมดทดสอบ (Mock) — ยังไม่ได้ตั้งค่า BEAM_MERCHANT_ID / BEAM_API_KEY จึงไม่มีการตัดเงินจริง</div>
+      <div className="alert warn">โหมดทดสอบ ยังไม่ได้เชื่อมต่อระบบรับชำระเงิน จึงไม่มีการตัดเงินจริง</div>
       <div className="card pad center-col">
         <div className="mut xs">ยอดชำระ</div>
         <div className="big">{baht(amount)}</div>

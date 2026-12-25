@@ -10,6 +10,7 @@ use App\Models\Driver;
 use App\Models\Vehicle;
 use App\Services\SeatLayout;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -200,9 +201,22 @@ class CmsController extends Controller
         ];
     }
 
+    /** Browsers send the start and end in UTC, and times are stored without an offset: turn them into Thai time first. */
+    private function itemData(Request $request): array
+    {
+        $data = $request->validate($this->itemRules());
+        foreach (['starts_at', 'ends_at'] as $key) {
+            if (! empty($data[$key])) {
+                $data[$key] = Carbon::parse($data[$key])->timezone(config('app.timezone'));
+            }
+        }
+
+        return $data;
+    }
+
     public function storeItem(Request $request)
     {
-        $item = CmsItem::create($request->validate($this->itemRules()));
+        $item = CmsItem::create($this->itemData($request));
         ActivityLog::record('cms.item_created', $item, "เพิ่ม {$item->type}: {$item->title}");
 
         return response()->json($item->toAdminArray(), 201);
@@ -210,7 +224,7 @@ class CmsController extends Controller
 
     public function updateItem(Request $request, CmsItem $item)
     {
-        $item->update($request->validate($this->itemRules()));
+        $item->update($this->itemData($request));
         ActivityLog::record('cms.item_updated', $item, "แก้ไข {$item->type}: {$item->title}");
 
         return response()->json($item->toAdminArray());

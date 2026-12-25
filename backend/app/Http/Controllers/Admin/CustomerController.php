@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Models\Customer;
+use App\Services\Omnichannel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -76,7 +77,7 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function show(int $id)
+    public function show(int|string $id)
     {
         $c = $this->statsQuery()->findOrFail($id);
         $bookings = Booking::with('vehicle:id,brand,model,slug', 'driver:id,name')->where('customer_id', $id)->latest('pickup_at')->limit(100)->get();
@@ -101,9 +102,16 @@ class CustomerController extends Controller
         ];
     }
 
+    /** "+66 85 111 2222" is stored as 0851112222, as on the website, so one person stays one customer. */
+    private function plainPhone(Request $request): void
+    {
+        $phone = $request->input('phone');
+        $request->merge(['phone' => is_string($phone) ? Omnichannel::digits($phone) : null]);
+    }
+
     public function store(Request $request)
     {
-        $request->merge(['phone' => preg_replace('/[^\d+]/', '', (string) $request->input('phone'))]);
+        $this->plainPhone($request);
         $c = Customer::create($request->validate($this->rules()));
         ActivityLog::record('customer.created', $c, "เพิ่มลูกค้า {$c->name}");
 
@@ -112,7 +120,7 @@ class CustomerController extends Controller
 
     public function update(Request $request, Customer $customer)
     {
-        $request->merge(['phone' => preg_replace('/[^\d+]/', '', (string) $request->input('phone'))]);
+        $this->plainPhone($request);
         $data = $request->validate($this->rules($customer));
         DB::transaction(function () use ($customer, $data) {
             $customer->update($data);

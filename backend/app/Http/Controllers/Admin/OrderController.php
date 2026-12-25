@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Models\Payment;
+use App\Services\DriverRules;
 use App\Services\PaymentSettlement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -141,6 +142,10 @@ class OrderController extends Controller
             'status' => $data['status'],
             'cancel_reason' => $data['status'] === Booking::STATUS_CANCELLED ? $data['reason'] : $booking->cancel_reason,
         ]);
+        // The driver was already on this trip and can no longer close it in the portal: end their work time here.
+        if (in_array($data['status'], [Booking::STATUS_COMPLETED, Booking::STATUS_CANCELLED], true)) {
+            DriverRules::endRunningTrip($booking);
+        }
         ActivityLog::record('order.status_changed', $booking, Booking::STATUS_LABELS[$old].' → '.Booking::STATUS_LABELS[$data['status']].($data['reason'] ?? null ? ': '.$data['reason'] : ''));
 
         return $this->show($booking->fresh());
@@ -157,12 +162,12 @@ class OrderController extends Controller
         if (in_array($booking->status, [Booking::STATUS_CANCELLED, Booking::STATUS_EXPIRED], true)) {
             return response()->json(['message' => 'งานนี้ถูกยกเลิกแล้ว'], 422);
         }
-        if ($data['amount'] > $booking->outstandingAmount()) {
-            return response()->json(['message' => 'ยอดเกินยอดค้างชำระ ('.number_format($booking->outstandingAmount()).' บาท)'], 422);
-        }
 
-        $payment = DB::transaction(function () use ($booking, $data) {
-            return $booking->payments()->create([
+        // Checked and saved under one lock, so a double click cannot record more money than the balance.
+        DB::transaction(function () use ($booking, $data, $settlement, $request) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            abort_if($data['amount'] > $booking->outstandingAmount(), 422, 'ยอดเกินยอดค้างชำระ ('.number_format($booking->outstandingAmount()).' บาท)');
+            $payment = $booking->payments()->create([
                 'provider' => 'manual',
                 'method' => $data['method'],
                 'plan' => $data['amount'] >= $booking->outstandingAmount() ? 'full' : 'deposit',
@@ -171,8 +176,8 @@ class OrderController extends Controller
                 'charge_id' => $data['reference'] ?? null,
                 'status' => Payment::STATUS_PENDING,
             ]);
+            $settlement->markPaid($payment, ['recorded_by' => $request->user()->id]);
         });
-        $settlement->markPaid($payment, ['recorded_by' => $request->user()->id]);
         ActivityLog::record('order.payment_recorded', $booking, 'บันทึกรับเงิน '.number_format($data['amount']).' บาท ('.($data['method'] === 'cash' ? 'เงินสด' : 'โอนเงิน').')');
 
         return $this->show($booking->fresh());

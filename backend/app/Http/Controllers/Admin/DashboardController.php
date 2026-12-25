@@ -19,7 +19,7 @@ class DashboardController extends Controller
         $now = now($tz);
         $monthStart = $now->copy()->startOfMonth();
         $prevStart = $monthStart->copy()->subMonthNoOverflow();
-        $prevSameDay = $prevStart->copy()->addDays($now->day - 1)->endOfDay(); // compare month-to-date
+        $prevSameDay = $prevStart->copy()->addDays($now->day - 1)->endOfDay()->min($prevStart->copy()->endOfMonth()); // compare month-to-date
 
         $paid = fn ($from, $to) => (int) Payment::where('status', Payment::STATUS_PAID)->whereBetween('paid_at', [$from, $to])->sum('amount_satang') / 100;
         $active = Booking::whereIn('status', Booking::ACTIVE_STATUSES);

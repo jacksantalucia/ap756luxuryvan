@@ -177,7 +177,7 @@ function DriverExpenses() {
                       {e.status === 'pending' && (
                         <>
                           <button className="btn sm" disabled={busy} onClick={() => review(e, 'approved')}><ICheck size={14} /> อนุมัติ</button>{' '}
-                          <button className="btn sm danger" disabled={busy} onClick={() => setRejecting(e)}><IX size={14} /></button>
+                          <button className="btn sm danger" disabled={busy} onClick={() => setRejecting(e)} title="ไม่อนุมัติ" aria-label="ไม่อนุมัติ"><IX size={14} /></button>
                         </>
                       )}
                     </td>

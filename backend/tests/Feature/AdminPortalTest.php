@@ -241,4 +241,76 @@ class AdminPortalTest extends TestCase
         }
         $this->assertDatabaseHas('activity_logs', ['action' => 'finance.exported']);
     }
+
+    public function test_strangers_cannot_tell_which_records_exist(): void
+    {
+        $b = $this->booking();
+        $this->getJson("/api/admin/orders/{$b->code}")->assertUnauthorized();
+        $this->getJson('/api/admin/orders/APWBNOPE99')->assertUnauthorized();
+        $this->getJson('/api/driver/media/999999')->assertUnauthorized();
+        // Signed in without the permission: refused before the record is looked up.
+        $t = $this->login($this->staff('content_editor'));
+        $this->as($t)->getJson('/api/admin/orders/APWBNOPE99')->assertForbidden();
+    }
+
+    public function test_odd_filters_and_ids_do_not_crash(): void
+    {
+        $t = $this->login($this->staff('it_admin'));
+        foreach (['orders?q[]=1', 'customers?q[]=1', 'it/audit?action[]=x'] as $url) {
+            $this->as($t)->getJson("/api/admin/$url")->assertStatus(422);
+        }
+        $this->flushHeaders();
+        $this->postJson('/api/bookings', ['phone' => ['x']])->assertStatus(422);
+        $this->postJson('/api/agents/apply', ['phone' => ['x']])->assertStatus(422);
+        // Last: a refused query ends the database transaction the tests run in.
+        $this->as($t)->getJson('/api/admin/customers/99999999999999999999')->assertNotFound()->assertJson(['message' => 'ไม่พบข้อมูลที่ต้องการ']);
+    }
+
+    public function test_customers_added_by_staff_match_their_website_bookings(): void
+    {
+        $t = $this->login($this->staff('sales'));
+        $id = $this->as($t)->postJson('/api/admin/customers', ['name' => 'บริษัท ก', 'phone' => '+66 85 111 2222', 'tier' => 'corporate'])->assertCreated()->json('customer.id');
+        $this->assertSame($id, Customer::fromBooking('บริษัท ก', '0851112222')->id);
+    }
+
+    public function test_vat_of_an_approved_expense_cannot_exceed_it(): void
+    {
+        $e = \App\Models\Expense::create(['spent_on' => now()->toDateString(), 'category' => 'fuel', 'status' => 'pending', 'from_driver' => true, 'description' => 'น้ำมัน', 'amount' => 1000, 'vat_amount' => 0, 'withholding_tax' => 0]);
+        $t = $this->login($this->staff('accountant'));
+        $this->as($t)->postJson("/api/admin/expenses/{$e->id}/review", ['decision' => 'approved', 'vat_amount' => 1001])->assertStatus(422);
+        $this->as($t)->postJson("/api/admin/expenses/{$e->id}/review", ['decision' => 'approved', 'vat_amount' => 65])->assertOk();
+    }
+
+    public function test_times_stay_thai_on_a_database_server_set_to_utc(): void
+    {
+        putenv('PGTZ=UTC'); // what a connection would get from such a server
+        try {
+            config(['database.connections.utc_server' => config('database.connections.pgsql')]);
+            $read = \Illuminate\Support\Facades\DB::connection('utc_server')->selectOne("select '2027-01-10 10:00:00'::timestamptz as at")->at;
+            $this->assertSame('2027-01-10T10:00:00+07:00', \Illuminate\Support\Carbon::parse($read)->toIso8601String());
+        } finally {
+            putenv('PGTZ');
+            \Illuminate\Support\Facades\DB::purge('utc_server');
+        }
+    }
+
+    public function test_times_sent_in_utc_are_kept_as_thai_time(): void
+    {
+        // An announcement from midnight to midnight Thai time, the way the browser sends it.
+        $t = $this->login($this->staff('content_editor'));
+        $item = ['type' => 'announcement', 'title' => 'ปีใหม่', 'is_published' => true, 'sort' => 0, 'starts_at' => '2026-12-30T17:00:00.000Z', 'ends_at' => '2027-01-02T17:00:00.000Z'];
+        $id = $this->as($t)->postJson('/api/admin/cms/items', $item)->assertCreated()->assertJsonPath('starts_at', '2026-12-31T00:00:00+07:00')->json('id');
+        $this->as($t)->putJson("/api/admin/cms/items/$id", $item)->assertOk()->assertJsonPath('ends_at', '2027-01-03T00:00:00+07:00');
+        $this->assertSame('2026-12-31 00:00', \App\Models\CmsItem::find($id)->starts_at->format('Y-m-d H:i'));
+
+        // A booking whose pick-up time comes with another offset: 16:00 UTC is 23:00 in Thailand (night surcharge).
+        $this->flushHeaders();
+        $trip = ['vehicle' => 'toyota-alphard-40', 'service_type' => 'private', 'rental_type' => 'transfer', 'passengers' => 2, 'customer_name' => 'ทดสอบ', 'phone' => '0890000000', 'pickup_address' => 'A', 'dropoff_address' => 'B'];
+        $at = now()->addDays(3)->setTime(23, 0);
+        $res = $this->postJson('/api/bookings', $trip + ['pickup_at' => $at->copy()->utc()->toIso8601ZuluString()])->assertCreated();
+        $utc = Booking::where('phone', '0890000000')->latest('id')->first();
+        $this->assertSame($at->format('Y-m-d H:i'), $utc->pickup_at->format('Y-m-d H:i'));
+        $this->postJson('/api/bookings', $trip + ['pickup_at' => $at->toIso8601String()])->assertCreated();
+        $this->assertSame(Booking::latest('id')->first()->estimated_price, $utc->estimated_price);
+    }
 }

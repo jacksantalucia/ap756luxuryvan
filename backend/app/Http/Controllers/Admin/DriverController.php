@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Driver\AuthController as DriverAuthController;
 use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Models\Driver;
@@ -68,9 +69,23 @@ class DriverController extends Controller
         ];
     }
 
+    /** "+66 86 222 3333" is stored as 0862223333: the form drivers sign in with. */
+    private function plainPhone(Request $request): void
+    {
+        $phone = $request->input('phone');
+        $request->merge(['phone' => is_string($phone) ? DriverAuthController::normalizePhone($phone) : null]);
+    }
+
+    /** Drivers sign in with their phone number, so two portal accounts can never share one. */
+    private function guardPortalPhone(Driver $driver, string $phone): void
+    {
+        $taken = Driver::where('phone', $phone)->where('id', '!=', $driver->id)->whereNotNull('user_id')->exists();
+        abort_if($taken, 422, "เบอร์ {$phone} ถูกใช้กับบัญชีคนขับคนอื่นแล้ว กรุณาแก้เบอร์โทรก่อน");
+    }
+
     public function store(Request $request)
     {
-        $request->merge(['phone' => preg_replace('/[^\d+]/', '', (string) $request->input('phone'))]);
+        $this->plainPhone($request);
         $driver = Driver::create($request->validate($this->rules()));
         ActivityLog::record('driver.created', $driver, "เพิ่มคนขับ {$driver->name}");
 
@@ -79,8 +94,11 @@ class DriverController extends Controller
 
     public function update(Request $request, Driver $driver)
     {
-        $request->merge(['phone' => preg_replace('/[^\d+]/', '', (string) $request->input('phone'))]);
+        $this->plainPhone($request);
         $data = $request->validate($this->rules());
+        if ($driver->user_id) {
+            $this->guardPortalPhone($driver, $data['phone']);
+        }
         if ($data['status'] === 'inactive' && $driver->status !== 'inactive') {
             $this->guardUpcomingTrips($driver);
         }
@@ -97,8 +115,7 @@ class DriverController extends Controller
     public function account(Request $request, Driver $driver)
     {
         abort_if($driver->status === 'inactive', 422, 'คนขับคนนี้ไม่ได้ทำงานแล้ว');
-        $taken = Driver::where('phone', $driver->phone)->where('id', '!=', $driver->id)->whereNotNull('user_id')->exists();
-        abort_if($taken, 422, "เบอร์ {$driver->phone} ถูกใช้กับบัญชีคนขับคนอื่นแล้ว กรุณาแก้เบอร์โทรก่อน");
+        $this->guardPortalPhone($driver, $driver->phone);
 
         $temp = str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT); // easy to type on a phone, must be changed at first login
         $driver->loadMissing('user');

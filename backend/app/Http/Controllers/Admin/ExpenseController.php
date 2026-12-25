@@ -94,6 +94,7 @@ class ExpenseController extends Controller
             'vat_amount' => ['nullable', 'integer', 'min:0'],
         ]);
         abort_unless($expense->status === 'pending', 422, 'รายการนี้ตรวจไปแล้ว');
+        abort_if(($data['vat_amount'] ?? $expense->vat_amount) > ($data['amount'] ?? $expense->amount), 422, 'VAT ต้องไม่เกินยอดเงิน');
         $expense->update([
             'status' => $data['decision'],
             'reject_reason' => $data['decision'] === 'rejected' ? $data['reason'] : null,

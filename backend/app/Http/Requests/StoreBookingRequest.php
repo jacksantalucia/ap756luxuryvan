@@ -16,7 +16,8 @@ class StoreBookingRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         // Normalise "089-448-4888" / "+66 89 448 4888" → "0894484888"
-        $phone = preg_replace('/[^\d+]/', '', (string) $this->input('phone'));
+        $phone = $this->input('phone');
+        $phone = is_string($phone) ? preg_replace('/[^\d+]/', '', $phone) : '';
         if (str_starts_with($phone, '+66')) {
             $phone = '0'.substr($phone, 3);
         }

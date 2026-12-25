@@ -195,11 +195,9 @@ class AiTools
 
         $booking = $this->creator->create($data, ['source' => 'chat', 'conversation_id' => $c->id], $c->channel);
 
-        $c->forceFill([
-            'booking_id' => $booking->id,
-            'customer_id' => $c->customer_id ?? $booking->customer_id,
-            'phone' => $c->phone ?? $booking->phone,
-        ])->save();
+        // The phone number was only typed into the chat, so it does not prove who this is. The chat is linked to this
+        // booking alone, not to the customer with that number: that would open their other bookings and get their messages.
+        $c->forceFill(['booking_id' => $booking->id])->save();
 
         // The booking_created notification (with the payment link) goes to this chat on its own.
         $notified = OmniMessage::where('booking_id', $booking->id)->where('event', 'booking_created')->where('conversation_id', $c->id)->exists();
@@ -216,7 +214,7 @@ class AiTools
         ];
     }
 
-    /** Bookings this chat may see: created here, linked to it, or with the same phone / customer. */
+    /** Bookings this chat may see: created here, linked to it, or of the customer / phone number that the channel or staff confirmed. */
     private function ownBookings()
     {
         $c = $this->conversation;

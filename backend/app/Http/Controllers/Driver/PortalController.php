@@ -217,6 +217,9 @@ class PortalController extends Controller
         }
 
         DB::transaction(function () use ($b, $d, $data, $expected, $uncollected) {
+            // Two taps at the same moment: only the first one counts.
+            $now = Booking::whereKey($b->id)->lockForUpdate()->firstOrFail(['id', 'driver_id', 'trip_status', 'status']);
+            abort_if($now->trip_status !== $b->trip_status || $now->driver_id !== $d->id || $now->status === Booking::STATUS_CANCELLED, 422, 'สถานะงานเปลี่ยนไปแล้ว กรุณารีเฟรชหน้านี้');
             TripEvent::create(['booking_id' => $b->id, 'driver_id' => $d->id, 'status' => $expected] + array_intersect_key($data, array_flip(['lat', 'lng', 'odometer', 'note'])));
             $update = ['trip_status' => $expected] + ($uncollected ? ['uncollected_reason' => $uncollected] : []);
             if ($expected === 'picked_up' && isset($data['odometer'])) {
@@ -270,7 +273,7 @@ class PortalController extends Controller
             'size' => $data['file']->getSize(),
             'lat' => $data['lat'] ?? null,
             'lng' => $data['lng'] ?? null,
-            'taken_at' => isset($data['taken_at']) ? Carbon::parse($data['taken_at']) : now(),
+            'taken_at' => isset($data['taken_at']) ? Carbon::parse($data['taken_at'])->timezone(config('app.timezone')) : now(), // phones send UTC
         ]);
 
         return response()->json($m->toArrayFor('/driver/api/media'), 201);

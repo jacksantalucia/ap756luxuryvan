@@ -273,4 +273,35 @@ class AiChatbotTest extends TestCase
         // Accountants have no omni.tickets permission.
         $this->as($this->login('accountant'))->getJson('/api/admin/omni/tickets')->assertForbidden();
     }
+
+    public function test_typing_someone_elses_phone_number_does_not_open_their_bookings(): void
+    {
+        $victim = Customer::create(['name' => 'เจ้าของเบอร์', 'phone' => '0812345678', 'tags' => []]);
+        $trip = [
+            'vehicle_id' => Vehicle::where('slug', 'toyota-alphard-40')->value('id'), 'customer_id' => $victim->id,
+            'customer_name' => $victim->name, 'phone' => $victim->phone, 'service_type' => 'airport', 'rental_type' => 'transfer',
+            'pickup_address' => 'บ้านเจ้าของเบอร์', 'dropoff_address' => 'B', 'pickup_at' => now()->addDay(), 'passengers' => 2,
+            'estimated_price' => 4100, 'price_breakdown' => [], 'status' => Booking::STATUS_PENDING_PAYMENT,
+        ];
+        $theirs = Booking::create($trip);
+
+        // A stranger books in chat with the victim's number, then asks for "my bookings" and for the victim's link.
+        $this->ai->callTool('create_booking', $this->bookingInput(['phone' => '0812345678']))->say('จองแล้วค่ะ');
+        $c = $this->customerSays('จองเลยค่ะ', 'u-stranger');
+        $this->ai->callTool('lookup_booking', ['booking_code' => null])
+            ->callTool('send_booking_link', ['type' => 'payment', 'booking_code' => $theirs->code])->say('ok');
+        $this->customerSays('ขอดูการจองทั้งหมด', 'u-stranger');
+
+        $mine = Booking::where('conversation_id', $c->id)->firstOrFail();
+        $sent = json_encode($this->ai->calls, JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString($mine->code, $sent);
+        $this->assertStringNotContainsString('บ้านเจ้าของเบอร์', $sent);
+        // Later messages to the victim do not go to the stranger's chat either.
+        $next = Booking::create($trip);
+        $this->assertNotSame($c->id, OmniMessage::where('booking_id', $next->id)->where('event', 'booking_created')->value('conversation_id'));
+        $this->assertStringNotContainsString($theirs->access_key, $c->messages()->pluck('body')->implode(' '));
+
+        // Staff still see the booking made in this chat.
+        $this->as($this->login('sales'))->getJson("/api/admin/omni/conversations/{$c->id}")->assertOk()->assertJsonPath('bookings.0.code', $mine->code);
+    }
 }
