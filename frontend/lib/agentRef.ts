@@ -2,6 +2,7 @@ import { API_URL } from './api';
 
 /** Agent Program referral: the website remembers the agent's code from ?ref= for a few weeks. */
 const KEY = 'ap756_agent_ref';
+const EVENT = 'ap756:agent-ref';
 
 export interface AgentRef {
   code: string;
@@ -28,8 +29,16 @@ export function saveAgentRef(code: string, name: string, days: number) {
   try {
     localStorage.setItem(KEY, JSON.stringify({ code, name, until: Date.now() + days * 86400000 }));
   } catch {
-    /* storage blocked: the code can still be typed on the booking form */
+    /* storage blocked: the code still counts on the page that is open */
   }
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: { code, name } }));
+}
+
+/** Calls back when a code is saved while the page is open: the check of a ?ref= link ends after the booking form has loaded. */
+export function onAgentRef(use: (agent: Pick<AgentRef, 'code' | 'name'>) => void): () => void {
+  const listener = (e: Event) => use((e as CustomEvent).detail);
+  window.addEventListener(EVENT, listener);
+  return () => window.removeEventListener(EVENT, listener);
 }
 
 export function clearAgentRef() {

@@ -7,7 +7,7 @@ import BackButton from '@/components/BackButton';
 import { IconBag, IconBriefcase, IconCalendar, IconClock, IconNext, IconPalm, IconPlane, IconUser, IconPhone, IconUsers } from '@/components/Icons';
 import LocationField, { presetLocation, type LocationValue } from '@/components/LocationField';
 import Van3D from '@/components/Van3D';
-import { checkAgentRef, clearAgentRef, readAgentRef, saveAgentRef } from '@/lib/agentRef';
+import { checkAgentRef, clearAgentRef, onAgentRef, readAgentRef, saveAgentRef } from '@/lib/agentRef';
 import { api, ApiError } from '@/lib/api';
 import { readChannel } from '@/lib/channel';
 import { fallbackFleet } from '@/lib/fleet';
@@ -74,6 +74,7 @@ export default function BookingForm() {
     api.vehicles().then(setFleet).catch(() => {});
     const r = readAgentRef();
     if (r) setAgent({ code: r.code, name: r.name });
+    return onAgentRef(setAgent);
   }, []);
 
   // A trip already planned on another page (/booking?draft=1) fills the form; everything stays editable.
@@ -112,8 +113,7 @@ export default function BookingForm() {
       setCodeMsg(t.badCode);
       return;
     }
-    setAgent({ code: a.code, name: a.name });
-    saveAgentRef(a.code, a.name, a.days);
+    saveAgentRef(a.code, a.name, a.days); // onAgentRef above puts it on the form
     setCodeOpen(false);
     setCodeInput('');
   };
